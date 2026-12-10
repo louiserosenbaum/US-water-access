@@ -22,3 +22,28 @@ def bar(active, root):
   <div class="tabs"><a href="{root}"{on('mn')}>Minnesota</a><a href="{root}us/"{on('us')}>United States</a></div>
   <a class="code" href="https://github.com/louiserosenbaum/US-water-access">Code &amp; method &rarr;</a>
 </div></nav>"""
+
+
+TERMS_CSS = """
+  .terms { background:#efece0; border:1px solid #e3dfcf; border-radius:14px; padding:18px 22px; margin-top:22px; }
+  .terms h3 { margin:0 0 10px; font-size:16px; }
+  .terms .tgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px 28px; }
+  .terms .tgrid b { font-size:15px; }
+  .terms .tgrid p { margin:4px 0 0; font-size:14px; line-height:1.5; color:#5f6b76; }
+"""
+
+TERMS = {
+    "violation": ("Health-based violation", "A water system broke a rule meant to protect health, like having too much of a contaminant "
+                  "in the water or skipping required treatment."),
+    "community": ("Public water (community system)", "A system that serves the same people year-round, like a city utility or a "
+                  "mobile home park. It doesn't include private wells."),
+    "small": ("Small system", "One that serves fewer than 500 people. Small systems have the most violations everywhere, "
+              "so comparisons here use them."),
+    "tribal": ("Tribal systems", "Tribes are sovereign nations, so the federal EPA oversees their water systems instead of the state."),
+}
+
+
+def terms_box(keys):
+    items = "".join(f"<div><b>{TERMS[k][0]}</b><p>{TERMS[k][1]}</p></div>" for k in keys)
+    words = {2: "Two", 3: "Three", 4: "Four"}.get(len(keys), str(len(keys)))
+    return f'<section class="terms"><h3>{words} terms this page uses</h3><div class="tgrid">{items}</div></section>'

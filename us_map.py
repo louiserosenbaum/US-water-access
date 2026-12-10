@@ -196,7 +196,7 @@ html = f"""<!DOCTYPE html>
   td .sts {{ display:block; font-size:12px; color:var(--muted); font-weight:400; }}
   h2 {{ margin:44px 0 6px; font-size:26px; }}
   a {{ color:#1f4e79; }}
-{site_nav.CSS}
+{site_nav.CSS}{site_nav.TERMS_CSS}
   .finds p {{ font-size:15px; line-height:1.6; margin:0 0 12px; }}
   .toggle {{ font-size:13px; color:var(--muted); display:flex; gap:6px; align-items:center; margin-left:8px; }}
   #profile b.big {{ font-size:17px; }}
@@ -212,21 +212,23 @@ html = f"""<!DOCTYPE html>
 <body>
 {site_nav.bar('us', '../')}
 <main>
-  <div class="kicker">National view &middot; EPA SDWIS data</div>
+  <div class="kicker">National view &middot; EPA drinking water records</div>
   <h1>Where America's tap water <em>comes from</em></h1>
-  <p class="lede">Every county's community water systems, from EPA's drinking water records. Pick a layer, or find your county.
-     About <b>{nat_wells:.0f}%</b> of people on community systems get groundwater from wells, and
-     <b>{nat_rate:.0f}%</b> of small systems (under 500 people) had a health-based violation in the last five years.
+  <p class="lede">Every county's public water systems, from EPA's drinking water records. Pick a layer, or find your county.
+     About <b>{nat_wells:.0f}%</b> of people on public water get it from wells rather than rivers and lakes, and
+     <b>{nat_rate:.0f}%</b> of small systems had a health-based violation in the last five years.
      About <b>{private_m:.0f} million</b> {PW_UNIT} ({nat_private:.0f}%) aren't on a public system at all, mostly private wells that federal rules don't cover.</p>
+
+  {site_nav.terms_box(["violation", "community", "small", "tribal"])}
 
   <div class="card">
     <div class="bar">
       <div class="chips" id="chips">
-        <button class="chip on" data-k="wells">Share on wells</button>
+        <button class="chip on" data-k="wells">Public water from wells</button>
         <button class="chip" data-k="private">Private wells</button>
         <button class="chip" data-k="viol">Small-system violations</button>
-        <button class="chip" data-k="systems">Number of systems</button>
-        <label class="toggle"><input type="checkbox" id="spk" checked> Spikes: people served (150k+)</label>
+        <button class="chip" data-k="systems">Number of public systems</button>
+        <label class="toggle"><input type="checkbox" id="spk" checked> Spikes: people on public water (counties over 150k)</label>
       </div>
       <input id="find" list="counties" placeholder="Find your county">
       <datalist id="counties"></datalist>
@@ -236,9 +238,9 @@ html = f"""<!DOCTYPE html>
     <div id="statebar" hidden></div>
     <div id="profile" class="note">Hover a county for details, or click one to zoom into its state.</div>
   </div>
-  <p class="note">Community water systems only (year-round systems like city utilities), as of EPA's {pd.Timestamp.today():%B %Y} download.
+  <p class="note">Public (community) water systems only, as of EPA's {pd.Timestamp.today():%B %Y} download.
      Each system is counted in one home county. Private wells: {'USGS 2020 modeled estimates of households that supply their own water, lower 48 states (Alaska and Hawaii not covered)' if P2020 else 'USGS 2015 county estimates of people who supply their own water'}. Violation rates need at least {MIN_SMALL} small systems in a county ({counties_rated:,} counties qualify); the rest are left blank.
-     Tribal systems are regulated by EPA and tied to tribal lands rather than counties, so they are compared by region below.</p>
+     Tribal systems are tied to tribal lands rather than counties, so they are compared by region below.</p>
 
   <h2>What stands out</h2>
   <div class="card finds">
@@ -249,15 +251,15 @@ html = f"""<!DOCTYPE html>
        rivers and lakes had one in the last five years, vs. {gw_all:.0f}% of well systems. Surface water needs more treatment,
        and every treatment step is another rule to break.</p>
     <table><tr><th>People served</th><th>Well systems with a violation</th><th>Surface water systems</th></tr>{size_rows}</table>
-    <p class="note">State-regulated community systems. States with at least 30 small systems are ranked.</p>
+    <p class="note">State-regulated public water systems. States with at least 30 small systems are ranked.</p>
   </div>
 
   <h2>Tribal systems, region by region</h2>
   <p class="lede" style="font-size:16px">In Minnesota, small tribal systems had about 3.5x the violation rate of similar state systems.
      Nationally the gap is about <b>{(t_hit/t_n)/(s_hit/s_n):.1f}x</b> ({t_hit} of {t_n} tribal systems, {100*t_hit/t_n:.0f}%, vs. {100*s_hit/s_n:.0f}% of state systems in the same regions),
-     and it depends on where you look.</p>
+     and it depends on where you look. EPA splits the country into 10 regions; each row lists its states.</p>
   <div class="card"><table>
-    <tr><th>EPA region</th><th>Tribal systems with a violation</th><th>State systems</th><th>Tribal vs. state</th></tr>
+    <tr><th>EPA region</th><th>Small tribal systems with a violation</th><th>Small state systems with a violation</th><th>Tribal vs. state</th></tr>
     {''.join(rows)}
   </table></div>
   <p class="note">Small systems (under 500 people), health-based violations in the last five years. Navajo Nation runs its own program and is not included.
@@ -280,8 +282,8 @@ const DIV = [[0,'#1e7a46'],[0.25,'#79b98a'],[0.5,'#f0eedb'],[0.75,'#7fa8cf'],[1,
 const TEAL = [[0,'#eef2ee'],[0.5,'#8fc0a9'],[1,'#2f7d52']];
 const fmt = n => n.toLocaleString('en-US');
 const LAYERS = {{
-  wells:   {{ z: D.wells, cs: BLUES, zmin: 0, zmax: 100, lo: '0% on wells', hi: '100% on wells',
-             tip: i => D.wells[i] === null ? 'no data' : D.wells[i].toFixed(0) + '% of people served get well water' }},
+  wells:   {{ z: D.wells, cs: BLUES, zmin: 0, zmax: 100, lo: '0% of public water from wells', hi: '100%',
+             tip: i => D.wells[i] === null ? 'no data' : D.wells[i].toFixed(0) + '% of public water comes from wells' }},
   private: {{ z: D.private, cs: GREENS, zmin: 0, zmax: 80, lo: '0% on private wells', hi: '80%+',
              tip: i => D.private[i] === null ? 'no estimate' : D.private[i].toFixed(0) + '% of {PW_UNIT} supply their own water (mostly private wells, {PW_YEAR})' }},
   viol:    {{ z: D.viol, cs: DIV, zmin: 0, zmax: 2 * NAT, lo: '0%', hi: Math.round(2 * NAT) + '%+ (national ' + Math.round(NAT) + '%)',
@@ -291,7 +293,7 @@ const LAYERS = {{
              tip: i => fmt(D.systems[i]) + ' community water systems' }},
 }};
 let cur = 'wells';
-const hover = k => D.label.map((l, i) => '<b>' + l + '</b><br>' + LAYERS[k].tip(i) + (D.served[i] ? '<br>' + fmt(D.served[i]) + ' people on community systems' : ''));
+const hover = k => D.label.map((l, i) => '<b>' + l + '</b><br>' + LAYERS[k].tip(i) + (D.served[i] ? '<br>' + fmt(D.served[i]) + ' people on public water' : ''));
 function trace(k) {{
   const L = LAYERS[k];
   return {{ type: 'choropleth', geojson: GEO, locations: D.fips, z: L.z, zmin: L.zmin, zmax: L.zmax,
@@ -336,9 +338,9 @@ const pct = v => v === null || v === undefined ? '&ndash;' : Math.round(v) + '%'
 function show(i) {{
   const S = STATE[D.state[i]] || {{}};
   document.getElementById('profile').innerHTML = '<b class="big">' + D.label[i] + '</b> &middot; ' + fmt(D.systems[i]) +
-    ' community systems serving ' + fmt(D.served[i]) + ' people' +
+    ' public water systems serving ' + fmt(D.served[i]) + ' people' +
     '<div class="cmp"><div><span>On private wells (not on a public system)</span><b>' + pct(D.private[i]) + '</b> here &middot; ' + pct(S.private) + ' ' + D.state[i] + ' &middot; ' + pct(NATP) + ' U.S.</div>' +
-    '<div><span>Community systems: on well water</span><b>' + pct(D.wells[i]) + '</b> here &middot; ' + pct(S.wells) + ' ' + D.state[i] + ' &middot; ' + pct(NATW) + ' U.S.</div>' +
+    '<div><span>Public water from wells</span><b>' + pct(D.wells[i]) + '</b> here &middot; ' + pct(S.wells) + ' ' + D.state[i] + ' &middot; ' + pct(NATW) + ' U.S.</div>' +
     '<div><span>Small systems with a violation</span><b>' + (D.viol[i] === null ? 'too few to rate' : pct(D.viol[i])) + '</b> here &middot; ' +
     pct(S.viol) + ' ' + D.state[i] + ' &middot; ' + pct(NAT) + ' U.S.</div></div>';
 }}
@@ -361,9 +363,9 @@ function draw() {{
   const bar = document.getElementById('statebar');
   if (!S) {{ bar.hidden = true; return; }}
   bar.hidden = false;
-  bar.innerHTML = '<div><b>' + S.name + '</b> &middot; ' + fmt(S.systems) + ' community systems &middot; ' +
+  bar.innerHTML = '<div><b>' + S.name + '</b> &middot; ' + fmt(S.systems) + ' public water systems &middot; ' +
     (S.viol === null ? '' : pct(S.viol) + ' of small systems had a violation' + (S.rank ? ' (' + (S.rank <= NRANK / 2 ? ordinal(S.rank) + ' lowest' : ordinal(NRANK - S.rank + 1) + ' highest') + ' of ' + NRANK + ' states)' : '') + ' &middot; ') +
-    pct(S.wells) + ' on well water &middot; ' + pct(S.private) + ' on private wells</div>' +
+    pct(S.wells) + ' of public water from wells &middot; ' + pct(S.private) + ' on private wells</div>' +
     '<div class="btns"><button id="copy">Copy link</button><button id="back">&larr; All states</button></div>';
   document.getElementById('back').onclick = () => select(null, null);
   document.getElementById('copy').onclick = ev => {{
