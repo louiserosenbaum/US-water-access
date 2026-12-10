@@ -400,7 +400,7 @@ function bar(label, val, valText, stateVal, stateCode, usVal, max) {{
   const w = val === null ? 0 : Math.min(100, 100 * val / max), m = stateVal === null || stateVal === undefined ? null : Math.min(100, 100 * stateVal / max);
   return '<div class="met"><div class="top"><span>' + label + '</span><b>' + valText + '</b></div>' +
     '<div class="track"><div class="fill" style="width:' + w + '%"></div>' + (m === null ? '' : '<div class="mark" style="left:' + m + '%"></div>') + '</div>' +
-    '<div class="cap">' + stateCode + ' ' + pct(stateVal) + ' (orange line) &middot; U.S. ' + pct(usVal) + '</div></div>';
+    '<div class="cap">' + (m === null ? '' : stateCode + ' ' + pct(stateVal) + ' (orange line) &middot; ') + 'U.S. ' + pct(usVal) + '</div></div>';
 }}
 function summary() {{
   const [title, text, nat] = ABOUT[cur];
