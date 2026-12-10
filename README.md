@@ -6,7 +6,7 @@
 
 Who drinks from wells, who is responsible for their water, and where are people least protected? This project starts with Minnesota, using EPA drinking water data, SQL (DuckDB), and Python.
 
-**Status:** Minnesota findings published, including private wells and groundwater hardness. The story page has an interactive county map with six layers, plus a zoomable shaded-relief map of where Minnesota's water drains (three seas). A draft national county map is up at [/us/](https://louiserosenbaum.github.io/US-water-access/us/) (share on wells, private wells, small-system violations, number of systems); the finished national version is planned for January 31, 2027.
+**Status:** Minnesota findings published, including private wells and groundwater hardness. The story page has an interactive county map with six layers, plus a zoomable shaded-relief map of where Minnesota's water drains (three seas). A national county map is up at [/us/](https://louiserosenbaum.github.io/US-water-access/us/) (share on wells, private wells, small-system violations, number of systems); national drainage, an every-system dot map and hardness are planned by early 2027.
 
 ## Key findings: Minnesota
 
@@ -22,7 +22,7 @@ Who drinks from wells, who is responsible for their water, and where are people 
 
 ![Share of systems vs. share of people on wells](images/wells_vs_people.png)
 
-## Key findings: national (draft)
+## Key findings: national
 
 - **The tribal gap is real nationally, but smaller and uneven.** Among small systems, 37% of EPA-regulated tribal systems had a health-based violation in the last five years, versus 21% of state systems in the same EPA regions (about 1.8x). It is 3.2x in the Pacific Northwest and reversed in the South Central states. Minnesota is unusual even in its own region: the other 21 small tribal systems in EPA Region 5 had none.
 - **The state you live in matters more than anything else in the data.** The share of small systems with a recent violation runs from about 70% (Oklahoma) to about 3% (Georgia). A range that wide mostly reflects state rules, testing and reporting.
@@ -53,7 +53,7 @@ Who drinks from wells, who is responsible for their water, and where are people 
 | 9 | `story.py` | Builds the story page in `docs/` (Plotly) |
 | 10 | `sql/06_national_tribal.sql` | National tribal vs. state comparison, small systems, by EPA region |
 | 11 | `sql/07_us_counties.sql` | National county summary (systems, share on wells, small-system violations) |
-| 12 | `us_build.py` → `us_map.py` | Runs steps 10 and 11, then builds the draft national map in `docs/us/` |
+| 12 | `us_build.py` → `us_map.py` | Runs steps 10 and 11, then builds the national map in `docs/us/` |
 
 <details>
 <summary>Run it yourself</summary>
