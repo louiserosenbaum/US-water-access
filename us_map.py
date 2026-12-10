@@ -99,7 +99,7 @@ for code, info in STATE.items():
         lons, lats = [p[0] for p in pts], [p[1] for p in pts]
         span = max(max(lons) - min(lons), 1.3 * (max(lats) - min(lats)), 1.0)
         info["center"] = [round((max(lons) + min(lons)) / 2, 2), round((max(lats) + min(lats)) / 2, 2)]
-        info["scale"] = round(min(8, max(1.6, 30 / span)), 2)
+        info["scale"] = round(min(7, max(1.5, 24 / span)), 2)
 
 
 def num(v):
@@ -117,6 +117,7 @@ data = {
     "private": [num(v) for v in d["private_pct"]],
     "cent": [cents[f] for f in d["fips"]],
     "state": d["state"].tolist(),
+    "pop": [None if pd.isna(v) else int(v) for v in d["population"]],
 }
 
 tr = pd.read_csv("output/us_tribal_by_region.csv", dtype={"epa_region": str})
@@ -205,7 +206,27 @@ html = f"""<!DOCTYPE html>
            font:inherit; font-size:14px; cursor:pointer; }}
   .chip.on {{ background:var(--ink); color:#fff; border-color:var(--ink); }}
   #find {{ font:inherit; font-size:14px; padding:7px 12px; border:1px solid var(--line); border-radius:999px; min-width:230px; background:#fff; }}
-  #map {{ width:100%; height:min(62vw,600px); min-height:340px; }}
+  #map {{ width:100%; height:min(48vw,560px); min-height:320px; }}
+  .split {{ display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:20px; align-items:start; margin-top:8px; }}
+  @media (max-width:900px) {{ .split {{ grid-template-columns:1fr; }} #map {{ height:min(62vw,560px); }} }}
+  #side {{ font-size:14px; line-height:1.5; max-height:620px; overflow:auto; padding-right:4px; }}
+  #side h3 {{ margin:2px 0 2px; font-size:20px; }}
+  #side .sub {{ color:var(--muted); margin:0 0 12px; }}
+  #side .back {{ background:none; border:0; padding:0; font:inherit; color:#1f4e79; text-decoration:underline; cursor:pointer; margin-bottom:8px; }}
+  .met {{ margin:12px 0; }}
+  .met .top {{ display:flex; justify-content:space-between; gap:8px; }}
+  .met .top b {{ white-space:nowrap; }}
+  .met .track {{ position:relative; height:9px; background:#ece9de; border-radius:6px; margin:5px 0 3px; }}
+  .met .fill {{ position:absolute; left:0; top:0; bottom:0; background:#1f4e79; border-radius:6px; }}
+  .met .mark {{ position:absolute; top:-3px; width:2px; height:15px; background:#d2691e; }}
+  .met .cap {{ font-size:12px; color:var(--muted); }}
+  .sys {{ border-top:1px solid var(--line); padding:7px 0; }}
+  .sys b {{ display:block; font-weight:600; }}
+  .sys span {{ color:var(--muted); font-size:13px; }}
+  .sys .flag {{ color:#b4471f; font-weight:600; }}
+  .rank li {{ margin:2px 0; }}
+  .btnrow {{ display:flex; gap:8px; margin:8px 0 4px; }}
+  .btnrow button {{ font:inherit; font-size:13px; border:1px solid var(--line); background:var(--paper); border-radius:999px; padding:5px 12px; cursor:pointer; }}
   .legend {{ display:flex; align-items:center; gap:10px; font-size:13px; color:var(--muted); margin:4px 4px 0; }}
   .ramp {{ flex:1; max-width:420px; height:10px; border-radius:6px; }}
   .note {{ font-size:13px; color:var(--muted); line-height:1.5; }}
@@ -254,10 +275,13 @@ html = f"""<!DOCTYPE html>
       <input id="find" list="counties" placeholder="Find your county">
       <datalist id="counties"></datalist>
     </div>
-    <div id="map"></div>
-    <div class="legend"><span id="lo"></span><div class="ramp" id="ramp"></div><span id="hi"></span></div>
-    <div id="statebar" hidden></div>
-    <div id="profile" class="note">Hover a county for details, or click one to zoom into its state.</div>
+    <div class="split">
+      <div class="mapcol">
+        <div id="map"></div>
+        <div class="legend"><span id="lo"></span><div class="ramp" id="ramp"></div><span id="hi"></span></div>
+      </div>
+      <aside id="side"></aside>
+    </div>
   </div>
   <p class="note">Public (community) water systems only, as of EPA's {pd.Timestamp.today():%B %Y} download.
      Each system is counted in one home county. Private wells: {'USGS 2020 modeled estimates of households that supply their own water, lower 48 states (Alaska and Hawaii not covered)' if P2020 else 'USGS 2015 county estimates of people who supply their own water'}. Violation rates need at least {MIN_SMALL} small systems in a county ({counties_rated:,} counties qualify); the rest are left blank.
@@ -345,7 +369,7 @@ const layout = {{ margin: {{ l: 0, r: 0, t: 0, b: 0 }}, paper_bgcolor: PAPER, dr
   geo: {{ scope: 'usa', projection: {{ type: 'albers usa', scale: 1 }}, bgcolor: PAPER, showlakes: false,
          showland: true, landcolor: '#e8e4d4', subunitcolor: '#ffffff', subunitwidth: 0.8 }},
   hoverlabel: {{ bgcolor: '#fff', bordercolor: '#e3dfcf', font: {{ family: 'Inter, sans-serif', size: 13, color: '#1f2933' }} }} }};
-Plotly.newPlot('map', [trace(cur), hl, spikes(), {{ type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip' }}, borders(), labels()], layout, {{ displayModeBar: false, responsive: true, scrollZoom: false }});
+Plotly.newPlot('map', [trace(cur), hl, spikes(), {{ type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip' }}, borders()], layout, {{ displayModeBar: false, responsive: true, scrollZoom: false }});
 
 function legend() {{
   const L = LAYERS[cur];
@@ -357,26 +381,88 @@ legend();
 document.querySelectorAll('.chip').forEach(b => b.onclick = () => {{
   document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b));
   cur = b.dataset.k;
-  if (!selState) Plotly.react('map', [trace(cur), Object.assign({{}}, hl), spikes(), {{ type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip' }}, borders(), labels()], document.getElementById('map').layout);
+  if (!selState) {{ Plotly.react('map', [trace(cur), Object.assign({{}}, hl), spikes(), {{ type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip' }}, borders()], document.getElementById('map').layout); summary(); }}
   legend();
 }});
 document.getElementById('spk').onchange = () => Plotly.restyle('map', {{ visible: document.getElementById('spk').checked }}, [2]);
 const pct = v => v === null || v === undefined ? '&ndash;' : Math.round(v) + '%';
-function show(i) {{
-  const S = STATE[D.state[i]] || {{}};
-  document.getElementById('profile').innerHTML = '<b class="big">' + D.label[i] + '</b> &middot; ' + fmt(D.systems[i]) +
-    ' public water systems serving ' + fmt(D.served[i]) + ' people' +
-    '<div class="cmp"><div><span>On private wells (not on a public system)</span><b>' + pct(D.private[i]) + '</b> here &middot; ' + pct(S.private) + ' ' + D.state[i] + ' &middot; ' + pct(NATP) + ' U.S.</div>' +
-    '<div><span>Public water from wells</span><b>' + pct(D.wells[i]) + '</b> here &middot; ' + pct(S.wells) + ' ' + D.state[i] + ' &middot; ' + pct(NATW) + ' U.S.</div>' +
-    '<div><span>Small systems with a violation</span><b>' + (D.viol[i] === null ? 'too few to rate' : pct(D.viol[i])) + '</b> here &middot; ' +
-    pct(S.viol) + ' ' + D.state[i] + ' &middot; ' + pct(NAT) + ' U.S.</div></div>';
+const ordinal = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+const side = document.getElementById('side');
+const ABOUT = {{
+  wells:   ['Public water from wells', 'Share of people on public water whose system pumps groundwater from wells, rather than using rivers or lakes.', NATW],
+  private: ['Private wells', 'Share of people who supply their own water, almost always a private well. Federal drinking water rules don’t cover these.', NATP],
+  viol:    ['Small-system violations', 'Share of small public systems (under 500 people) with a health-based violation in the last five years. Blank counties have fewer than 5 small systems.', NAT],
+  systems: ['Number of public systems', 'How many public water systems are based in each county. Many small systems usually means many small towns, parks and subdivisions.', null],
+}};
+function bar(label, val, valText, stateVal, stateCode, usVal, max) {{
+  max = max || 100;
+  const w = val === null ? 0 : Math.min(100, 100 * val / max), m = stateVal === null || stateVal === undefined ? null : Math.min(100, 100 * stateVal / max);
+  return '<div class="met"><div class="top"><span>' + label + '</span><b>' + valText + '</b></div>' +
+    '<div class="track"><div class="fill" style="width:' + w + '%"></div>' + (m === null ? '' : '<div class="mark" style="left:' + m + '%"></div>') + '</div>' +
+    '<div class="cap">' + stateCode + ' ' + pct(stateVal) + ' (orange line) &middot; U.S. ' + pct(usVal) + '</div></div>';
+}}
+function summary() {{
+  const [title, text, nat] = ABOUT[cur];
+  const vals = D.fips.map((f, i) => [cur === 'systems' ? D.systems[i] : LAYERS[cur].z[i], i]).filter(x => x[0] !== null && x[0] !== undefined);
+  vals.sort((a, b) => (b[0] - a[0]) || (D.served[b[1]] - D.served[a[1]]));   // ties: bigger counties first
+  const fmtv = v => cur === 'systems' ? fmt(v) + ' systems' : Math.round(v) + '%';
+  const top = vals.slice(0, 5).map(([v, i]) => '<li>' + D.label[i] + ': ' + fmtv(v) + '</li>').join('');
+  side.innerHTML = '<h3>' + title + '</h3><p class="sub">' + text + '</p>' +
+    (nat === null ? '' : '<p><b>U.S.: ' + pct(nat) + '</b></p>') +
+    (cur === 'wells' ? '<p class="sub">' + fmt(vals.filter(x => x[0] >= 99.5).length) + ' counties get all their public water from wells.</p>' : '') +
+    '<p style="margin-bottom:2px">Highest' + (cur === 'wells' ? ' (largest counties first)' : '') + ':</p><ol class="rank">' + top + '</ol>' +
+    '<p class="sub"><b>Click any county</b> for its full profile, or use Find your county.</p>';
+}}
+function stateView(code) {{
+  const S = STATE[code];
+  side.innerHTML = '<button class="back" id="back">&larr; All states</button><h3>' + S.name + '</h3>' +
+    '<p class="sub">' + fmt(S.systems) + ' public water systems serving ' + fmt(S.served) + ' people</p>' +
+    bar('On private wells', S.private, pct(S.private), null, '', NATP) +
+    bar('Public water from wells', S.wells, pct(S.wells), null, '', NATW) +
+    bar('Small systems with a violation', S.viol, S.viol === null ? 'too few' : pct(S.viol), null, '', NAT) +
+    (S.rank ? '<p>' + (S.rank <= NRANK / 2 ? ordinal(S.rank) + ' lowest' : ordinal(NRANK - S.rank + 1) + ' highest') + ' violation rate of ' + NRANK + ' states.</p>' : '') +
+    '<div class="btnrow"><button id="copy">Copy link</button></div><p class="sub"><b>Click a county</b> in ' + S.name + ' for its profile.</p>';
+  wire();
+}}
+const SYS = {{}};
+async function systems(code) {{
+  if (SYS[code]) return SYS[code];
+  try {{ SYS[code] = await (await fetch('systems/' + code + '.json')).json(); }} catch (e) {{ SYS[code] = {{}}; }}
+  return SYS[code];
+}}
+async function countyView(i) {{
+  const S = STATE[D.state[i]] || {{}}, st = D.state[i];
+  side.innerHTML = '<button class="back" id="back">&larr; ' + (S.name || 'All states') + '</button><h3>' + D.label[i] + '</h3>' +
+    '<p class="sub">' + (D.pop[i] ? fmt(D.pop[i]) + ' people (2025)' : '') + '</p>' +
+    bar('On private wells', D.private[i], pct(D.private[i]), S.private, st, NATP) +
+    bar('Public water from wells', D.wells[i], pct(D.wells[i]), S.wells, st, NATW) +
+    bar('Small systems with a violation', D.viol[i], D.viol[i] === null ? 'too few to rate (' + D.small[i] + ')' : D.small_hit[i] + ' of ' + D.small[i] + ' (' + pct(D.viol[i]) + ')', S.viol, st, NAT) +
+    '<div class="btnrow"><button id="copy">Copy link to this county</button></div>' +
+    '<h4 style="margin:14px 0 2px">' + fmt(D.systems[i]) + ' public water system' + (D.systems[i] === 1 ? '' : 's') + '</h4><div id="syslist" class="sub">Loading&hellip;</div>';
+  document.getElementById('back').onclick = () => select(selState, null);
+  wire(true);
+  const list = (await systems(st))[D.fips[i]] || [];
+  const el = document.getElementById('syslist');
+  if (!el) return;
+  el.className = '';
+  el.innerHTML = list.length ? list.map(([n, p, w, v]) => '<div class="sys"><b>' + n + '</b><span>' + fmt(p) + ' people &middot; ' + (w ? 'Wells' : 'River or lake') +
+      (v ? ' &middot; <span class="flag">health-based violation</span>' : '') + '</span></div>').join('') +
+      (D.systems[i] > list.length ? '<p class="sub">Largest ' + list.length + ' shown.</p>' : '')
+    : '<p class="sub">No public systems listed for this county.</p>';
+}}
+function wire(keepBack) {{
+  const b = document.getElementById('back');
+  if (b && !keepBack) b.onclick = () => select(null, null);
+  const c = document.getElementById('copy');
+  if (c) c.onclick = () => {{
+    try {{ navigator.clipboard.writeText(location.href); c.textContent = 'Link copied'; }} catch (e) {{ c.textContent = 'Copy the address bar'; }}
+  }};
 }}
 
-// ---- selection state: a whole state, and optionally one county in it; mirrored in the address (#MN or #27053) ----
+// ---- selection: a whole state, and optionally one county in it; mirrored in the address (#MN or #27053) ----
 const hlc = {{ type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip',
               colorscale: [[0,'rgba(0,0,0,0)'],[1,'rgba(0,0,0,0)']], marker: {{ line: {{ color: '#1f2933', width: 2.5 }} }} }};
 let selState = null, selCounty = null;
-const ordinal = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
 function draw() {{
   const S = selState ? STATE[selState] : null;
   hl.locations = S ? D.fips.filter((f, i) => D.state[i] === selState) : []; hl.z = hl.locations.map(() => 0);
@@ -385,31 +471,21 @@ function draw() {{
   const zoomed = S && S.center;
   const geo = Object.assign({{}}, layout.geo, zoomed ? {{ center: {{ lon: S.center[0], lat: S.center[1] }}, projection: {{ type: 'albers usa', scale: S.scale }} }}
                                                    : {{ center: {{}}, projection: {{ type: 'albers usa', scale: 1 }} }});
-  Plotly.react('map', [trace(cur), hl, Object.assign(spikes(), zoomed ? {{ visible: false }} : {{}}), hlc, borders(), labels()],
+  Plotly.react('map', [trace(cur), hl, Object.assign(spikes(), zoomed ? {{ visible: false }} : {{}}), hlc, borders()],
                Object.assign({{}}, document.getElementById('map').layout, {{ geo }}));
-  const bar = document.getElementById('statebar');
-  if (!S) {{ bar.hidden = true; return; }}
-  bar.hidden = false;
-  bar.innerHTML = '<div><b>' + S.name + '</b> &middot; ' + fmt(S.systems) + ' public water systems &middot; ' +
-    (S.viol === null ? '' : pct(S.viol) + ' of small systems had a violation' + (S.rank ? ' (' + (S.rank <= NRANK / 2 ? ordinal(S.rank) + ' lowest' : ordinal(NRANK - S.rank + 1) + ' highest') + ' of ' + NRANK + ' states)' : '') + ' &middot; ') +
-    pct(S.wells) + ' of public water from wells &middot; ' + pct(S.private) + ' on private wells</div>' +
-    '<div class="btns"><button id="copy">Copy link</button><button id="back">&larr; All states</button></div>';
-  document.getElementById('back').onclick = () => select(null, null);
-  document.getElementById('copy').onclick = ev => {{
-    try {{ navigator.clipboard.writeText(location.href); ev.target.textContent = 'Link copied'; }}
-    catch (e) {{ ev.target.textContent = 'Copy the address bar'; }}
-  }};
+  if (selCounty !== null) countyView(selCounty);
+  else if (S) stateView(selState);
+  else summary();
 }}
 function select(state, county) {{
   selState = state; selCounty = county;
   const h = county !== null ? '#' + D.fips[county] : state ? '#' + state : '';
   try {{ history.replaceState(null, '', location.pathname + location.search + h); }} catch (e) {{}}
   draw();
-  if (county !== null) show(county);
 }}
 const onCounty = e => {{ const p = e.points[0]; return p && p.curveNumber === 0 ? p.pointIndex : null; }};
-document.getElementById('map').on('plotly_hover', e => {{ const i = onCounty(e); if (i !== null) show(i); }});
 document.getElementById('map').on('plotly_click', e => {{ const i = onCounty(e); if (i !== null) select(D.state[i], i); }});
+summary();
 
 const dl = document.getElementById('counties');
 dl.innerHTML = D.label.map(l => '<option value="' + l + '">').join('');

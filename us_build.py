@@ -61,6 +61,24 @@ print(con.sql("""SELECT COUNT(*) AS counties, SUM(systems) AS systems, SUM(peopl
                  FROM us_county_summary"""))
 print("Wrote output/us_county_summary.csv")
 
+# Per-state lists of each county's largest systems, loaded by the map's side panel when a county is clicked
+import json
+from pathlib import Path as _P
+_out = _P("docs/us/systems"); _out.mkdir(parents=True, exist_ok=True)
+rows = con.execute(f"""
+  WITH names AS (SELECT PWSID, ANY_VALUE(PWS_NAME) AS name FROM read_csv('{PWS}', all_varchar = true) GROUP BY PWSID),
+  ranked AS (
+    SELECT s.state, s.fips, n.name, s.population_served AS pop, s.on_wells, s.has_violation,
+           ROW_NUMBER() OVER (PARTITION BY s.fips ORDER BY s.population_served DESC) AS rk
+    FROM us_state_systems s LEFT JOIN names n ON n.PWSID = s.pwsid)
+  SELECT state, fips, name, pop, on_wells, has_violation FROM ranked WHERE rk <= 12 ORDER BY state, fips, rk""").fetchall()
+by_state = {}
+for st_, fips, name, pop, wells, viol in rows:
+    by_state.setdefault(st_, {}).setdefault(fips, []).append([(name or "").title(), int(pop or 0), 1 if wells else 0, 1 if viol else 0])
+for st_, counties in by_state.items():
+    (_out / f"{st_}.json").write_text(json.dumps(counties, separators=(",", ":")))
+print(f"Wrote docs/us/systems/ ({len(by_state)} states)")
+
 
 # Private wells: USGS 2015 county water-use estimates, people who supply their own water (almost all wells).
 # EPA's people-served counts double-count water sold between systems, so they can't be used for this nationally.
