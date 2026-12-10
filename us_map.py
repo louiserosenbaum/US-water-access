@@ -21,10 +21,25 @@ for f in geo["features"]:
     cents[f["id"]] = [round(c.x, 3), round(c.y, 3)]
 
 d = pd.read_csv("output/us_county_summary.csv", dtype={"fips": str})
+pw = pd.read_csv("output/us_private_wells.csv", dtype={"fips": str})
+# Counties with private-well estimates but no community system still belong on the map
+d = d.merge(pw[["fips", "pct_self_supplied", "self_supplied_2015"]], on="fips", how="outer")
 d = d[d["fips"].isin(names)].copy()
+FIPS_STATE = {"01":"AL","02":"AK","04":"AZ","05":"AR","06":"CA","08":"CO","09":"CT","10":"DE","11":"DC","12":"FL","13":"GA",
+  "15":"HI","16":"ID","17":"IL","18":"IN","19":"IA","20":"KS","21":"KY","22":"LA","23":"ME","24":"MD","25":"MA","26":"MI",
+  "27":"MN","28":"MS","29":"MO","30":"MT","31":"NE","32":"NV","33":"NH","34":"NJ","35":"NM","36":"NY","37":"NC","38":"ND",
+  "39":"OH","40":"OK","41":"OR","42":"PA","44":"RI","45":"SC","46":"SD","47":"TN","48":"TX","49":"UT","50":"VT","51":"VA",
+  "53":"WA","54":"WV","55":"WI","56":"WY","72":"PR"}
+d["state"] = d["state"].fillna(d["fips"].str[:2].map(FIPS_STATE))
+d = d[d["state"].notna()]
+for c in ["systems", "people_served", "small_systems", "small_with_violation"]:
+    d[c] = d[c].fillna(0)
+nat_private = 100 * pw["self_supplied_2015"].sum() / pw["population_2015"].sum()
+private_m = pw["self_supplied_2015"].sum() / 1e6
 d["name"] = d["fips"].map(names)
 d["wells_pct"] = (100 * d["share_on_wells"]).round(1)
 d["viol_pct"] = (100 * d["small_with_violation"] / d["small_systems"]).where(d["small_systems"] >= MIN_SMALL).round(1)
+d["private_pct"] = d["pct_self_supplied"].round(1)
 
 nat_rate = 100 * d["small_with_violation"].sum() / d["small_systems"].sum()
 nat_wells = 100 * (d["share_on_wells"] * d["people_served"]).sum() / d["people_served"].sum()
@@ -61,6 +76,7 @@ data = {
     "small_hit": d["small_with_violation"].astype(int).tolist(),
     "wells": [num(v) for v in d["wells_pct"]],
     "viol": [num(v) for v in d["viol_pct"]],
+    "private": [num(v) for v in d["private_pct"]],
     "cent": [cents[f] for f in d["fips"]],
     "state": d["state"].tolist(),
 }
@@ -128,12 +144,14 @@ html = f"""<!DOCTYPE html>
   <h1>Where America's tap water <em>comes from</em></h1>
   <p class="lede">Every county's community water systems, from EPA's drinking water records. Pick a layer, or find your county.
      About <b>{nat_wells:.0f}%</b> of people on community systems get groundwater from wells, and
-     <b>{nat_rate:.0f}%</b> of small systems (under 500 people) had a health-based violation in the last five years.</p>
+     <b>{nat_rate:.0f}%</b> of small systems (under 500 people) had a health-based violation in the last five years.
+     Another <b>{private_m:.0f} million</b> people ({nat_private:.0f}%) aren't on a public system at all, mostly private wells that federal rules don't cover.</p>
 
   <div class="card">
     <div class="bar">
       <div class="chips" id="chips">
         <button class="chip on" data-k="wells">Share on wells</button>
+        <button class="chip" data-k="private">Private wells</button>
         <button class="chip" data-k="viol">Small-system violations</button>
         <button class="chip" data-k="systems">Number of systems</button>
         <label class="toggle"><input type="checkbox" id="spk" checked> Spikes: people served (150k+)</label>
@@ -146,7 +164,7 @@ html = f"""<!DOCTYPE html>
     <div id="profile" class="note">Hover or tap a county for details.</div>
   </div>
   <p class="note">Community water systems only (year-round systems like city utilities), as of EPA's {pd.Timestamp.today():%B %Y} download.
-     Each system is counted in one home county. Violation rates need at least {MIN_SMALL} small systems in a county ({counties_rated:,} counties qualify); the rest are left blank.
+     Each system is counted in one home county. Private wells: USGS 2015 county estimates of people who supply their own water. Violation rates need at least {MIN_SMALL} small systems in a county ({counties_rated:,} counties qualify); the rest are left blank.
      Tribal systems are regulated by EPA and tied to tribal lands rather than counties, so they are compared by region below.</p>
 
   <h2>What stands out</h2>
@@ -178,6 +196,8 @@ const GEO = {geo_js};
 const D = {data_js};
 const NAT = {nat_rate:.2f};
 const NATW = {nat_wells:.2f};
+const NATP = {nat_private:.2f};
+const GREENS = [[0,'#f0eedb'],[0.35,'#b7d9a8'],[0.7,'#5aa469'],[1,'#1e6b3e']];
 const STATE = {json.dumps(STATE)};
 const PAPER = '#f4f1e6';
 const BLUES = [[0,'#eef2ee'],[0.35,'#b9cfdf'],[0.7,'#5a8dbb'],[1,'#1f4e79']];
@@ -188,6 +208,8 @@ const fmt = n => n.toLocaleString('en-US');
 const LAYERS = {{
   wells:   {{ z: D.wells, cs: BLUES, zmin: 0, zmax: 100, lo: '0% on wells', hi: '100% on wells',
              tip: i => D.wells[i] === null ? 'no data' : D.wells[i].toFixed(0) + '% of people served get well water' }},
+  private: {{ z: D.private, cs: GREENS, zmin: 0, zmax: 80, lo: '0% on private wells', hi: '80%+',
+             tip: i => D.private[i] === null ? 'no estimate' : D.private[i].toFixed(0) + '% of people supply their own water (mostly private wells)' }},
   viol:    {{ z: D.viol, cs: DIV, zmin: 0, zmax: 2 * NAT, lo: '0%', hi: Math.round(2 * NAT) + '%+ (national ' + Math.round(NAT) + '%)',
              tip: i => D.viol[i] === null ? 'too few small systems to rate (' + D.small[i] + ')'
                      : D.small_hit[i] + ' of ' + D.small[i] + ' small systems (' + D.viol[i].toFixed(0) + '%) had a health-based violation' }},
@@ -195,7 +217,7 @@ const LAYERS = {{
              tip: i => fmt(D.systems[i]) + ' community water systems' }},
 }};
 let cur = 'wells';
-const hover = k => D.label.map((l, i) => '<b>' + l + '</b><br>' + LAYERS[k].tip(i) + '<br>' + fmt(D.served[i]) + ' people served');
+const hover = k => D.label.map((l, i) => '<b>' + l + '</b><br>' + LAYERS[k].tip(i) + (D.served[i] ? '<br>' + fmt(D.served[i]) + ' people on community systems' : ''));
 function trace(k) {{
   const L = LAYERS[k];
   return {{ type: 'choropleth', geojson: GEO, locations: D.fips, z: L.z, zmin: L.zmin, zmax: L.zmax,
@@ -241,7 +263,8 @@ function show(i) {{
   const S = STATE[D.state[i]] || {{}};
   document.getElementById('profile').innerHTML = '<b class="big">' + D.label[i] + '</b> &middot; ' + fmt(D.systems[i]) +
     ' community systems serving ' + fmt(D.served[i]) + ' people' +
-    '<div class="cmp"><div><span>On well water</span><b>' + pct(D.wells[i]) + '</b> here &middot; ' + pct(S.wells) + ' ' + D.state[i] + ' &middot; ' + pct(NATW) + ' U.S.</div>' +
+    '<div class="cmp"><div><span>On private wells (not on a public system)</span><b>' + pct(D.private[i]) + '</b> here &middot; ' + pct(NATP) + ' U.S.</div>' +
+    '<div><span>Community systems: on well water</span><b>' + pct(D.wells[i]) + '</b> here &middot; ' + pct(S.wells) + ' ' + D.state[i] + ' &middot; ' + pct(NATW) + ' U.S.</div>' +
     '<div><span>Small systems with a violation</span><b>' + (D.viol[i] === null ? 'too few to rate' : pct(D.viol[i])) + '</b> here &middot; ' +
     pct(S.viol) + ' ' + D.state[i] + ' &middot; ' + pct(NAT) + ' U.S.</div></div>';
 }}
@@ -254,7 +277,7 @@ document.getElementById('find').addEventListener('change', ev => {{
   const i = D.label.indexOf(ev.target.value);
   if (i < 0) return;
   hl.locations = [D.fips[i]]; hl.z = [0];
-  Plotly.react('map', [trace(cur), hl, spikes()], Object.assign({{}}, document.getElementById('map').layout,
+  Plotly.react('map', [trace(cur), hl, Object.assign(spikes(), {{ visible: false }})], Object.assign({{}}, document.getElementById('map').layout,
     {{ geo: Object.assign({{}}, layout.geo, {{ center: {{ lon: D.cent[i][0], lat: D.cent[i][1] }}, projection: {{ type: 'albers usa', scale: 5 }} }}) }}));
   show(i);
 }});

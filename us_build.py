@@ -60,3 +60,21 @@ print(con.sql("""SELECT COUNT(*) AS counties, SUM(systems) AS systems, SUM(peopl
                  ROUND(100.0 * SUM(small_with_violation) / SUM(small_systems), 1) AS small_viol_pct
                  FROM us_county_summary"""))
 print("Wrote output/us_county_summary.csv")
+
+
+# Private wells: USGS 2015 county water-use estimates, people who supply their own water (almost all wells).
+# EPA's people-served counts double-count water sold between systems, so they can't be used for this nationally.
+USGS = RAW / "usco2015v2.0.csv"
+if USGS.exists():
+    con.execute(f"""COPY (
+      SELECT FIPS AS fips, TRY_CAST("TP-TotPop" AS DOUBLE) * 1000 AS population_2015,
+             TRY_CAST("DO-SSPop" AS DOUBLE) * 1000 AS self_supplied_2015,
+             ROUND(100 * TRY_CAST("DO-SSPop" AS DOUBLE) / NULLIF(TRY_CAST("TP-TotPop" AS DOUBLE), 0), 1) AS pct_self_supplied
+      FROM read_csv('{USGS}', skip = 1, header = true, all_varchar = true)
+      ORDER BY fips) TO 'output/us_private_wells.csv' (HEADER)""")
+    print(con.sql(f"""SELECT ROUND(SUM(TRY_CAST("DO-SSPop" AS DOUBLE))/1000, 1) AS millions_self_supplied,
+                      ROUND(100*SUM(TRY_CAST("DO-SSPop" AS DOUBLE))/SUM(TRY_CAST("TP-TotPop" AS DOUBLE)), 1) AS pct
+                      FROM read_csv('{USGS}', skip = 1, header = true, all_varchar = true)"""))
+    print("Wrote output/us_private_wells.csv")
+else:
+    print("Skipping private wells (data/raw/usco2015v2.0.csv not found)")
