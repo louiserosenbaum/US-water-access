@@ -186,7 +186,7 @@ function trace(k) {
   const L = LAYERS[k];
   return { type: 'choropleth', geojson: GEO, locations: D.fips, z: L.z, zmin: L.zmin, zmax: L.zmax,
            colorscale: L.cs, showscale: false, marker: { line: { color: PAPER, width: 0.25 } },
-           text: hover(k), hovertemplate: '%{text}<extra></extra>', hoverinfo: TOUCH ? 'none' : undefined };
+           text: hover(k), hovertemplate: TOUCH ? null : '%{text}<extra></extra>', hoverinfo: TOUCH ? 'none' : 'text' };
 }
 const maxServed = Math.max(...D.served);
 function spikes() {
