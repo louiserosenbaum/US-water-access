@@ -6,7 +6,7 @@
 
 Who drinks from wells, who is responsible for their water, and where are people least protected? This project starts with Minnesota, using EPA drinking water data, SQL (DuckDB), and Python.
 
-**Status:** Minnesota findings published, including private wells and groundwater hardness. The story page has an interactive county map with six layers, plus a zoomable shaded-relief map of where Minnesota's water drains (three seas). The national map is planned for January 31, 2027.
+**Status:** Minnesota findings published, including private wells and groundwater hardness. The story page has an interactive county map with six layers, plus a zoomable shaded-relief map of where Minnesota's water drains (three seas). A draft national county map is up at [/us/](https://louiserosenbaum.github.io/US-water-access/us/) (share on wells, private wells, small-system violations, number of systems); the finished national version is planned for January 31, 2027.
 
 ## Key findings: Minnesota
 
@@ -21,6 +21,13 @@ Who drinks from wells, who is responsible for their water, and where are people 
 <p align="center"><img src="images/county_map.png" width="520" alt="Share of people on well systems, by Minnesota county"></p>
 
 ![Share of systems vs. share of people on wells](images/wells_vs_people.png)
+
+## Key findings: national (draft)
+
+- **The tribal gap is real nationally, but smaller and uneven.** Among small systems, 37% of EPA-regulated tribal systems had a health-based violation in the last five years, versus 21% of state systems in the same EPA regions (about 1.8x). It is 3.2x in the Pacific Northwest and reversed in the South Central states. Minnesota is unusual even in its own region: the other 21 small tribal systems in EPA Region 5 had none.
+- **The state you live in matters more than anything else in the data.** The share of small systems with a recent violation runs from about 70% (Oklahoma) to about 3% (Georgia). A range that wide mostly reflects state rules, testing and reporting.
+- **Surface water systems get more violations than well systems at every size** (24% vs. 19% overall).
+- **About 43 million people (13%) supply their own water**, mostly from private wells (USGS 2015 county estimates). USGS's newer 2020 model was checked and not used: it classes whole census blocks, which undercounts mixed suburban counties (Anoka County, MN: 12% vs. 24% in 2015 and 23% in this project's own estimate).
 
 ## Method notes
 
