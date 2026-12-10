@@ -158,6 +158,27 @@ for reg, (rname, rstates) in REGION_NAMES.items():
 t_hit, t_n = int(tr["tribal_with_violation"].sum()), int(tr["tribal_systems"].sum())
 s_hit, s_n = int(tr["state_with_violation"].sum()), int(tr["state_systems"].sum())
 
+# State borders drawn on top of the counties, plus two-letter labels, so states are easy to tell apart
+from shapely.ops import unary_union
+from shapely.geometry import mapping as _mapping
+_by_state = {}
+for f in geo["features"]:
+    st_code = FIPS_STATE.get(f["id"][:2])
+    if st_code:
+        _by_state.setdefault(st_code, []).append(shape(f["geometry"]).buffer(0))
+blon, blat, lab_lon, lab_lat, lab_txt = [], [], [], [], []
+for code, polys in _by_state.items():
+    u = unary_union(polys).simplify(0.02)
+    for poly in (u.geoms if hasattr(u, "geoms") else [u]):
+        if poly.area < 0.05:                       # skip tiny islands
+            continue
+        xs, ys = poly.exterior.coords.xy
+        blon += [round(x, 2) for x in xs] + [None]
+        blat += [round(y, 2) for y in ys] + [None]
+    if code not in ("DC", "PR", "RI", "CT", "DE", "NJ", "MD", "MA", "NH", "VT"):   # too small to label at full view
+        c = max((u.geoms if hasattr(u, "geoms") else [u]), key=lambda g: g.area).representative_point()
+        lab_lon.append(round(c.x, 2)); lab_lat.append(round(c.y, 2)); lab_txt.append(code)
+borders_js = json.dumps({"lon": blon, "lat": blat, "llon": lab_lon, "llat": lab_lat, "ltxt": lab_txt}, separators=(",", ":"))
 geo_js = json.dumps(geo, separators=(",", ":"))
 data_js = json.dumps(data, separators=(",", ":"))
 
@@ -269,6 +290,12 @@ html = f"""<!DOCTYPE html>
 <script>
 const GEO = {geo_js};
 const D = {data_js};
+const B = {borders_js};
+const borders = () => ({{ type: 'scattergeo', mode: 'lines', lon: B.lon, lat: B.lat, hoverinfo: 'skip',
+                         line: {{ color: 'rgba(31,41,51,0.75)', width: 1.1 }} }});
+const labels = () => ({{ type: 'scattergeo', mode: 'markers+text', lon: B.llon, lat: B.llat, text: B.ltxt, hoverinfo: 'skip',
+                        marker: {{ size: 22, color: 'rgba(255,255,255,0.88)', line: {{ color: 'rgba(31,41,51,0.35)', width: 0.6 }} }},
+                        textfont: {{ family: 'Inter, sans-serif', size: 10, color: '#1f2933' }}, textposition: 'middle center' }});
 const NAT = {nat_rate:.2f};
 const NATW = {nat_wells:.2f};
 const NATP = {nat_private:.2f};
@@ -314,11 +341,11 @@ function spikes() {{
 }}
 const hl = {{ type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip',
              colorscale: [[0,'rgba(0,0,0,0)'],[1,'rgba(0,0,0,0)']], marker: {{ line: {{ color: '#1f2933', width: 2 }} }} }};
-const layout = {{ margin: {{ l: 0, r: 0, t: 0, b: 0 }}, paper_bgcolor: PAPER, dragmode: false,
+const layout = {{ margin: {{ l: 0, r: 0, t: 0, b: 0 }}, paper_bgcolor: PAPER, dragmode: false, showlegend: false,
   geo: {{ scope: 'usa', projection: {{ type: 'albers usa', scale: 1 }}, bgcolor: PAPER, showlakes: false,
          showland: true, landcolor: '#e8e4d4', subunitcolor: '#ffffff', subunitwidth: 0.8 }},
   hoverlabel: {{ bgcolor: '#fff', bordercolor: '#e3dfcf', font: {{ family: 'Inter, sans-serif', size: 13, color: '#1f2933' }} }} }};
-Plotly.newPlot('map', [trace(cur), hl, spikes(), {{ type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip' }}], layout, {{ displayModeBar: false, responsive: true, scrollZoom: false }});
+Plotly.newPlot('map', [trace(cur), hl, spikes(), {{ type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip' }}, borders(), labels()], layout, {{ displayModeBar: false, responsive: true, scrollZoom: false }});
 
 function legend() {{
   const L = LAYERS[cur];
@@ -330,7 +357,7 @@ legend();
 document.querySelectorAll('.chip').forEach(b => b.onclick = () => {{
   document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b));
   cur = b.dataset.k;
-  if (!selState) Plotly.react('map', [trace(cur), Object.assign({{}}, hl), spikes(), {{ type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip' }}], document.getElementById('map').layout);
+  if (!selState) Plotly.react('map', [trace(cur), Object.assign({{}}, hl), spikes(), {{ type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip' }}, borders(), labels()], document.getElementById('map').layout);
   legend();
 }});
 document.getElementById('spk').onchange = () => Plotly.restyle('map', {{ visible: document.getElementById('spk').checked }}, [2]);
@@ -358,7 +385,7 @@ function draw() {{
   const zoomed = S && S.center;
   const geo = Object.assign({{}}, layout.geo, zoomed ? {{ center: {{ lon: S.center[0], lat: S.center[1] }}, projection: {{ type: 'albers usa', scale: S.scale }} }}
                                                    : {{ center: {{}}, projection: {{ type: 'albers usa', scale: 1 }} }});
-  Plotly.react('map', [trace(cur), hl, Object.assign(spikes(), zoomed ? {{ visible: false }} : {{}}), hlc],
+  Plotly.react('map', [trace(cur), hl, Object.assign(spikes(), zoomed ? {{ visible: false }} : {{}}), hlc, borders(), labels()],
                Object.assign({{}}, document.getElementById('map').layout, {{ geo }}));
   const bar = document.getElementById('statebar');
   if (!S) {{ bar.hidden = true; return; }}
@@ -392,12 +419,14 @@ document.getElementById('find').addEventListener('change', ev => {{
 }});
 // re-draw with the current selection when the layer changes
 document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {{ if (selState) setTimeout(draw, 0); }}));
-// open on a shared link
-(function () {{
+// open on a shared link (and when the link changes)
+window.addEventListener('hashchange', () => openHash());
+function openHash() {{
   const h = decodeURIComponent(location.hash.slice(1));
   if (/^\\d{{5}}$/.test(h)) {{ const i = D.fips.indexOf(h); if (i >= 0) {{ select(D.state[i], i); document.getElementById('find').value = D.label[i]; }} }}
   else if (STATE[h.toUpperCase()]) select(h.toUpperCase(), null);
-}})();
+}}
+openHash();
 </script>
 </body></html>
 """
