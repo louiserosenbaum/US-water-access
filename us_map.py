@@ -133,13 +133,28 @@ REGION_NAMES = {  # EPA's region names and member states (territories left out)
     "10": ("Pacific Northwest", "AK, ID, OR, WA"),
 }
 rows = []
-for _, r in tr.iterrows():
-    few = r["tribal_systems"] < 10
-    ratio = "too few to say" if few else f"{r['ratio']:.2g}x"
-    rows.append(f"<tr{' class=\"few\"' if few else ''}><td><b>Region {r['epa_region'].lstrip('0')}: {REGION_NAMES[r['epa_region']][0]}</b>"
-                f"<span class=\"sts\">{REGION_NAMES[r['epa_region']][1]}</span></td>"
-                f"<td>{int(r['tribal_with_violation'])} of {int(r['tribal_systems'])} ({r['tribal_pct']:.0f}%)</td>"
-                f"<td>{r['state_pct']:.0f}%</td><td><b>{ratio}</b></td></tr>")
+_byreg = {r["epa_region"]: r for _, r in tr.iterrows()}
+for reg, (rname, rstates) in REGION_NAMES.items():
+    label = (f"<td><b>Region {reg.lstrip('0')}: {rname}</b><span class=\"sts\">{rstates}</span></td>")
+    if reg in _byreg:
+        r = _byreg[reg]
+        n, hit = int(r["tribal_systems"]), int(r["tribal_with_violation"])
+        tribal = f"{hit} of {n} ({100 * hit / n:.0f}%)"
+        state = f"{r['state_pct']:.0f}%"
+        if n >= 10:
+            rr = r["ratio"]
+            what = (f"<b>{rr:.2g}x higher</b> for tribal systems" if rr >= 1.1 else
+                    f"<b>Lower</b> for tribal systems ({rr:.2g}x)" if rr <= 0.9 else "<b>About the same</b>")
+            few = False
+        else:
+            what, few = f"Only {n} small tribal system{'s' if n > 1 else ''}, too few to compare", True
+    else:
+        # no small tribal systems: still show the state rate for the region, from the state summary
+        sts = [x.strip() for x in rstates.split(",")]
+        sub = st[st["state"].isin(sts)]
+        state = f"{100 * sub.small_with_violation.sum() / sub.small_systems.sum():.0f}%" if sub.small_systems.sum() else "&ndash;"
+        tribal, what, few = "None", "No small tribal systems in this region", True
+    rows.append(f"<tr{' class=\"few\"' if few else ''}>{label}<td>{tribal}</td><td>{state}</td><td>{what}</td></tr>")
 t_hit, t_n = int(tr["tribal_with_violation"].sum()), int(tr["tribal_systems"].sum())
 s_hit, s_n = int(tr["state_with_violation"].sum()), int(tr["state_systems"].sum())
 
@@ -242,7 +257,7 @@ html = f"""<!DOCTYPE html>
      Nationally the gap is about <b>{(t_hit/t_n)/(s_hit/s_n):.1f}x</b> ({t_hit} of {t_n} tribal systems, {100*t_hit/t_n:.0f}%, vs. {100*s_hit/s_n:.0f}% of state systems in the same regions),
      and it depends on where you look.</p>
   <div class="card"><table>
-    <tr><th>EPA region</th><th>Tribal systems with a violation</th><th>State systems</th><th>Ratio</th></tr>
+    <tr><th>EPA region</th><th>Tribal systems with a violation</th><th>State systems</th><th>Tribal vs. state</th></tr>
     {''.join(rows)}
   </table></div>
   <p class="note">Small systems (under 500 people), health-based violations in the last five years. Navajo Nation runs its own program and is not included.
