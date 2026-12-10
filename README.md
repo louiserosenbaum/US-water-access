@@ -75,3 +75,7 @@ Who drinks from wells, who is responsible for their water, and where are people 
 **Data sources:** EPA Safe Drinking Water Information System (SDWIS) for systems, sources, and violations; U.S. Census Bureau Vintage 2025 county population estimates; Minnesota Department of Health for the statewide private well figure; Water Quality Portal (USGS, EPA, and Minnesota agencies) for calcium and magnesium in well water; Minnesota DNR for drainage basins (Watershed Suite), lakes of 500+ acres (DNR Hydrography) and major rivers; Natural Earth for Lake Superior; AWS Terrain Tiles for shaded relief (map built with MapLibre).
 
 *This project is informational. It cites its sources and is not a health or legal authority.*
+
+## Use and credit
+
+© 2026 Louise Rosenbaum. This code and analysis are shared so you can see how the work was done. Please ask before reusing the code or findings: [LinkedIn](https://www.linkedin.com/in/louise-rosenbaum/).
