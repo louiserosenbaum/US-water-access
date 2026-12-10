@@ -10,6 +10,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+import site_nav
 import plotly.graph_objects as go
 
 ROOT = Path(__file__).parent
@@ -859,11 +861,13 @@ html = f"""<!DOCTYPE html>
   ul.sys li {{ padding:6px 0; border-bottom:1px solid #eceff2; font-size:14px; line-height:1.35; }}
   details summary {{ cursor:pointer; color:var(--blue); font-size:14px; margin-top:6px; }}
   @media (max-width: 720px) {{ .ex-grid {{ grid-template-columns: 1fr; }} #ex-search {{ width:140px; }} }}
+{site_nav.CSS}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 </head>
 <body>
+{site_nav.bar('mn', '')}
 <header><div class="wrap">
   <div class="kicker">Minnesota drinking water &middot; EPA SDWIS data</div>
   <div class="hero">

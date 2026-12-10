@@ -11,6 +11,8 @@ import pandas as pd
 from plotly.offline import get_plotlyjs_version
 from shapely.geometry import shape
 
+import site_nav
+
 PLOTLY_JS = f"https://cdn.plot.ly/plotly-{get_plotlyjs_version()}.min.js"
 MIN_SMALL = 5           # counties need at least this many small systems for a violation rate
 
@@ -144,6 +146,7 @@ html = f"""<!DOCTYPE html>
   tr.few td {{ color:var(--muted); }}
   h2 {{ margin:44px 0 6px; font-size:26px; }}
   a {{ color:#1f4e79; }}
+{site_nav.CSS}
   .finds p {{ font-size:15px; line-height:1.6; margin:0 0 12px; }}
   .toggle {{ font-size:13px; color:var(--muted); display:flex; gap:6px; align-items:center; margin-left:8px; }}
   #profile b.big {{ font-size:17px; }}
@@ -151,7 +154,9 @@ html = f"""<!DOCTYPE html>
   .cmp div {{ background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:14px; }}
   .cmp span {{ display:block; color:var(--muted); font-size:12px; }}
 </style></head>
-<body><main>
+<body>
+{site_nav.bar('us', '../')}
+<main>
   <div class="kicker">Draft &middot; national view</div>
   <h1>Where America's tap water <em>comes from</em></h1>
   <p class="lede">Every county's community water systems, from EPA's drinking water records. Pick a layer, or find your county.
@@ -201,7 +206,7 @@ html = f"""<!DOCTYPE html>
   </table></div>
   <p class="note">Small systems (under 500 people), health-based violations in the last five years. Navajo Nation runs its own program and is not included.
      Recorded violations reflect testing and reporting, not water quality directly.</p>
-  <p class="note"><a href="../">&larr; The Minnesota story</a> &middot; <a href="https://github.com/louiserosenbaum/US-water-access">Code and method</a></p>
+  
 </main>
 <script>
 const GEO = {geo_js};
