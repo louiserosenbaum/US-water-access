@@ -819,6 +819,11 @@ html = f"""<!DOCTYPE html>
   .chart {{ background:white; border:1px solid #e6e3dc; border-radius:10px; padding:12px; margin:20px 0 10px; }}
   .note {{ color:var(--muted); font-size:14px; }}
   .hl {{ color:var(--accent); font-weight:600; }}
+  .terms {{ background:#f3f1ea; border:1px solid #e6e3dc; border-radius:14px; padding:18px 22px; margin-top:36px; }}
+  .terms h3 {{ margin:0 0 10px; font-size:16px; }}
+  .terms .tgrid {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px 28px; }}
+  .terms .tgrid b {{ font-size:15px; }}
+  .terms .tgrid p {{ margin:4px 0 0; font-size:14px; line-height:1.5; color:var(--muted); }}
   footer {{ border-top:1px solid #e6e3dc; margin-top:64px; padding-top:24px; font-size:14px; color:var(--muted); }}
   a {{ color:var(--blue); }}
   .ex-buttons {{ display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 4px; }}
@@ -869,7 +874,7 @@ html = f"""<!DOCTYPE html>
 <body>
 {site_nav.bar('mn', '')}
 <header><div class="wrap">
-  <div class="kicker">Minnesota drinking water &middot; EPA SDWIS data</div>
+  <div class="kicker">Minnesota drinking water &middot; EPA drinking water records</div>
   <div class="hero">
     <div class="big">{ratio:.1f}x</div>
     <h1>Small tribal water systems in Minnesota had {ratio:.1f} times the rate of health-based violations of similar-size state systems.</h1>
@@ -884,6 +889,15 @@ html = f"""<!DOCTYPE html>
   </div>
 </div></header>
 <main>
+
+<section class="terms">
+  <h3>Three terms this page uses</h3>
+  <div class="tgrid">
+    <div><b>Health-based violation</b><p>A water system broke a rule meant to protect health, like having too much of a contaminant in the water or skipping required treatment.</p></div>
+    <div><b>Community water system</b><p>A system that serves the same people year-round, like a city utility or a mobile home park. It doesn't include private wells.</p></div>
+    <div><b>Tribal systems</b><p>Tribes are sovereign nations, so the federal EPA oversees their water systems instead of the state.</p></div>
+  </div>
+</section>
 
 <section>
   <div class="num">01</div>
@@ -942,9 +956,9 @@ html = f"""<!DOCTYPE html>
   <h2>Every system, by size</h2>
   <p>Each dot is one water system. Orange means at least one health-based violation in the last five years.
      <span class="hl">{pct_small_viol:.0f}%</span> of systems under {SMALL} people had one, compared with
-     {pct_big_viol:.0f}% of systems serving 10,000 or more. Diamonds are tribal systems, which EPA regulates directly.</p>
+     {pct_big_viol:.0f}% of systems serving 10,000 or more. Diamonds are tribal systems, which the EPA oversees instead of the state.</p>
   <div class="chart">{div(c2, "dots")}</div>
-  <p class="note">Points are jittered vertically within each size class to reduce overplotting; vertical position carries no information.</p>
+  <p class="note">Dots are spread up and down so they don't overlap; height means nothing. (Points are jittered vertically within each size class to reduce overplotting; vertical position carries no information.)</p>
 </section>
 
 <section id="compare-section">
@@ -953,7 +967,7 @@ html = f"""<!DOCTYPE html>
   <p>Because small systems have more violations everywhere, this compares only systems under {SMALL} people: <b>{t_hit} of {t_n}</b> tribal systems had a recorded
      health-based violation in the last five years, versus <b>{s_hit} of {s_n}</b> state-regulated ones.</p>
   <div class="chart">{div(c3, "compare")}</div>
-  <p class="note">Fisher's exact test, p = {fisher_p:.3f} (odds ratio {odds_ratio:.1f}). 95% Wilson intervals: tribal {t_lo:.0f}&ndash;{t_hi:.0f}%,
+  <p class="note"><b>A gap this large is very unlikely to be luck.</b> Fisher's exact test, p = {fisher_p:.3f} (odds ratio {odds_ratio:.1f}). 95% Wilson intervals: tribal {t_lo:.0f}&ndash;{t_hi:.0f}%,
      state-regulated {s_lo:.0f}&ndash;{s_hi:.0f}%. With n = {t_n} the tribal estimate is imprecise, but the gap is unlikely to be chance.
      Recorded violations reflect testing and reporting, not water quality directly.</p>
   {NATIONAL_NOTE}
