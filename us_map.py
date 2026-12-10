@@ -208,7 +208,7 @@ html = f"""<!DOCTYPE html>
   #find {{ font:inherit; font-size:14px; padding:7px 12px; border:1px solid var(--line); border-radius:999px; min-width:230px; background:#fff; }}
   #map {{ width:100%; height:min(48vw,560px); min-height:320px; }}
   .split {{ display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:20px; align-items:start; margin-top:8px; }}
-  @media (max-width:900px) {{ .split {{ grid-template-columns:1fr; }} #map {{ height:min(62vw,560px); }} }}
+  @media (max-width:900px) {{ .split {{ grid-template-columns:1fr; }} #map {{ height:auto; min-height:0; aspect-ratio:1.9 / 1; }} }}
   #side {{ font-size:14px; line-height:1.5; max-height:620px; overflow:auto; padding-right:4px; }}
   #side h3 {{ margin:2px 0 2px; font-size:20px; }}
   #side .sub {{ color:var(--muted); margin:0 0 12px; }}
@@ -344,12 +344,13 @@ const LAYERS = {{
              tip: i => fmt(D.systems[i]) + ' community water systems' }},
 }};
 let cur = 'wells';
+const TOUCH = window.matchMedia && matchMedia('(hover: none)').matches;   // phones: the side panel replaces the tooltip
 const hover = k => D.label.map((l, i) => '<b>' + l + '</b><br>' + LAYERS[k].tip(i) + (D.served[i] ? '<br>' + fmt(D.served[i]) + ' people on public water' : ''));
 function trace(k) {{
   const L = LAYERS[k];
   return {{ type: 'choropleth', geojson: GEO, locations: D.fips, z: L.z, zmin: L.zmin, zmax: L.zmax,
            colorscale: L.cs, showscale: false, marker: {{ line: {{ color: PAPER, width: 0.25 }} }},
-           text: hover(k), hovertemplate: '%{{text}}<extra></extra>' }};
+           text: hover(k), hovertemplate: '%{{text}}<extra></extra>', hoverinfo: TOUCH ? 'none' : undefined }};
 }}
 const maxServed = Math.max(...D.served);
 function spikes() {{
@@ -479,6 +480,7 @@ function draw() {{
 }}
 function select(state, county) {{
   selState = state; selCounty = county;
+  document.getElementById('find').value = county !== null ? D.label[county] : '';
   const h = county !== null ? '#' + D.fips[county] : state ? '#' + state : '';
   try {{ history.replaceState(null, '', location.pathname + location.search + h); }} catch (e) {{}}
   draw();
