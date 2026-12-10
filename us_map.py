@@ -120,14 +120,24 @@ data = {
 }
 
 tr = pd.read_csv("output/us_tribal_by_region.csv", dtype={"epa_region": str})
-REGION_NAMES = {"01": "New England", "02": "NY, NJ", "04": "Southeast", "05": "Great Lakes (incl. MN)",
-                "06": "South Central", "07": "Plains (IA, KS, MO, NE)", "08": "Mountain / N. Plains",
-                "09": "Southwest, CA, NV", "10": "Pacific Northwest"}
+REGION_NAMES = {  # EPA's region names and member states (territories left out)
+    "01": ("New England", "CT, MA, ME, NH, RI, VT"),
+    "02": ("New York and New Jersey", "NJ, NY"),
+    "03": ("Mid-Atlantic", "DC, DE, MD, PA, VA, WV"),
+    "04": ("Southeast", "AL, FL, GA, KY, MS, NC, SC, TN"),
+    "05": ("Great Lakes", "IL, IN, MI, MN, OH, WI"),
+    "06": ("South Central", "AR, LA, NM, OK, TX"),
+    "07": ("Midwest", "IA, KS, MO, NE"),
+    "08": ("Mountains and Plains", "CO, MT, ND, SD, UT, WY"),
+    "09": ("Pacific Southwest", "AZ, CA, HI, NV"),
+    "10": ("Pacific Northwest", "AK, ID, OR, WA"),
+}
 rows = []
 for _, r in tr.iterrows():
     few = r["tribal_systems"] < 10
     ratio = "too few to say" if few else f"{r['ratio']:.2g}x"
-    rows.append(f"<tr{' class=\"few\"' if few else ''}><td>{r['epa_region'].lstrip('0')} &middot; {REGION_NAMES.get(r['epa_region'], '')}</td>"
+    rows.append(f"<tr{' class=\"few\"' if few else ''}><td><b>Region {r['epa_region'].lstrip('0')}: {REGION_NAMES[r['epa_region']][0]}</b>"
+                f"<span class=\"sts\">{REGION_NAMES[r['epa_region']][1]}</span></td>"
                 f"<td>{int(r['tribal_with_violation'])} of {int(r['tribal_systems'])} ({r['tribal_pct']:.0f}%)</td>"
                 f"<td>{r['state_pct']:.0f}%</td><td><b>{ratio}</b></td></tr>")
 t_hit, t_n = int(tr["tribal_with_violation"].sum()), int(tr["tribal_systems"].sum())
@@ -168,6 +178,7 @@ html = f"""<!DOCTYPE html>
   th, td {{ text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }}
   th {{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.05em; }}
   tr.few td {{ color:var(--muted); }}
+  td .sts {{ display:block; font-size:12px; color:var(--muted); font-weight:400; }}
   h2 {{ margin:44px 0 6px; font-size:26px; }}
   a {{ color:#1f4e79; }}
 {site_nav.CSS}
