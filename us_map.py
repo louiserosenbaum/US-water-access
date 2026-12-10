@@ -62,8 +62,19 @@ counties_rated = int(d["viol_pct"].notna().sum())
 st = pd.read_csv("output/us_state_summary.csv")
 st["viol"] = (100 * st["small_with_violation"] / st["small_systems"]).where(st["small_systems"] >= MIN_SMALL)
 st["wells"] = 100 * st["share_on_wells"]
-STATE = {r.state: {"viol": None if pd.isna(r.viol) else round(r.viol, 1), "wells": round(r.wells, 1)} for r in st.itertuples()}
 big = st[st["small_systems"] >= 30].assign(r=lambda x: 100 * x.small_with_violation / x.small_systems).sort_values("r")
+RANK = {s_: i + 1 for i, s_ in enumerate(big["state"])}          # 1 = lowest violation rate
+STATE = {r.state: {"viol": None if pd.isna(r.viol) else round(r.viol, 1), "wells": round(r.wells, 1),
+                   "rank": RANK.get(r.state), "systems": int(r.systems), "served": int(r.people_served)}
+         for r in st.itertuples()}
+NRANK = len(big)
+STATE_NAMES = {"AL":"Alabama","AK":"Alaska","AZ":"Arizona","AR":"Arkansas","CA":"California","CO":"Colorado","CT":"Connecticut",
+  "DE":"Delaware","DC":"District of Columbia","FL":"Florida","GA":"Georgia","HI":"Hawaii","ID":"Idaho","IL":"Illinois","IN":"Indiana",
+  "IA":"Iowa","KS":"Kansas","KY":"Kentucky","LA":"Louisiana","ME":"Maine","MD":"Maryland","MA":"Massachusetts","MI":"Michigan",
+  "MN":"Minnesota","MS":"Mississippi","MO":"Missouri","MT":"Montana","NE":"Nebraska","NV":"Nevada","NH":"New Hampshire",
+  "NJ":"New Jersey","NM":"New Mexico","NY":"New York","NC":"North Carolina","ND":"North Dakota","OH":"Ohio","OK":"Oklahoma",
+  "OR":"Oregon","PA":"Pennsylvania","RI":"Rhode Island","SC":"South Carolina","SD":"South Dakota","TN":"Tennessee","TX":"Texas",
+  "UT":"Utah","VT":"Vermont","VA":"Virginia","WA":"Washington","WV":"West Virginia","WI":"Wisconsin","WY":"Wyoming","PR":"Puerto Rico"}
 hi3 = ", ".join(f"{r.state} {r.r:.0f}%" for r in big.tail(3)[::-1].itertuples())
 lo3 = ", ".join(f"{r.state} {r.r:.0f}%" for r in big.head(3).itertuples())
 mn = big[big.state == "MN"].iloc[0]
@@ -76,6 +87,19 @@ zp = z.pivot(index="band", columns="source", values="pct").reindex([b[2:] for b 
 size_rows = "".join(f"<tr><td>{b}</td><td>{r['wells']:.0f}%</td><td>{r['surface']:.0f}%</td></tr>" for b, r in zp.iterrows())
 sw_all = 100 * z[z.source == "surface"].with_violation.sum() / z[z.source == "surface"].systems.sum()
 gw_all = 100 * z[z.source == "wells"].with_violation.sum() / z[z.source == "wells"].systems.sum()
+
+
+pw["st"] = pw["fips"].str[:2].map(FIPS_STATE)
+_sp = pw.groupby("st")[["self_supplied", "base"]].sum()
+for code, info in STATE.items():
+    info["name"] = STATE_NAMES.get(code, code)
+    info["private"] = round(100 * _sp.loc[code, "self_supplied"] / _sp.loc[code, "base"], 1) if code in _sp.index and _sp.loc[code, "base"] else None
+    pts = [cents[f] for f in d.loc[d["state"] == code, "fips"]]
+    if pts and code not in ("AK", "HI"):           # the U.S. projection draws these as insets, so don't zoom them
+        lons, lats = [p[0] for p in pts], [p[1] for p in pts]
+        span = max(max(lons) - min(lons), 1.3 * (max(lats) - min(lats)), 1.0)
+        info["center"] = [round((max(lons) + min(lons)) / 2, 2), round((max(lats) + min(lats)) / 2, 2)]
+        info["scale"] = round(min(8, max(1.6, 30 / span)), 2)
 
 
 def num(v):
@@ -150,6 +174,11 @@ html = f"""<!DOCTYPE html>
   .finds p {{ font-size:15px; line-height:1.6; margin:0 0 12px; }}
   .toggle {{ font-size:13px; color:var(--muted); display:flex; gap:6px; align-items:center; margin-left:8px; }}
   #profile b.big {{ font-size:17px; }}
+  #statebar {{ display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; background:#fff;
+              border:1px solid var(--line); border-radius:12px; padding:10px 14px; margin:10px 0 4px; font-size:14px; line-height:1.5; }}
+  #statebar[hidden] {{ display:none; }}
+  #statebar .btns {{ display:flex; gap:8px; }}
+  #statebar button {{ font:inherit; font-size:13px; border:1px solid var(--line); background:var(--paper); border-radius:999px; padding:5px 12px; cursor:pointer; }}
   .cmp {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-top:8px; }}
   .cmp div {{ background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:14px; }}
   .cmp span {{ display:block; color:var(--muted); font-size:12px; }}
@@ -178,7 +207,8 @@ html = f"""<!DOCTYPE html>
     </div>
     <div id="map"></div>
     <div class="legend"><span id="lo"></span><div class="ramp" id="ramp"></div><span id="hi"></span></div>
-    <div id="profile" class="note">Hover or tap a county for details.</div>
+    <div id="statebar" hidden></div>
+    <div id="profile" class="note">Hover a county for details, or click one to zoom into its state.</div>
   </div>
   <p class="note">Community water systems only (year-round systems like city utilities), as of EPA's {pd.Timestamp.today():%B %Y} download.
      Each system is counted in one home county. Private wells: {'USGS 2020 modeled estimates of households that supply their own water, lower 48 states (Alaska and Hawaii not covered)' if P2020 else 'USGS 2015 county estimates of people who supply their own water'}. Violation rates need at least {MIN_SMALL} small systems in a county ({counties_rated:,} counties qualify); the rest are left blank.
@@ -214,6 +244,7 @@ const D = {data_js};
 const NAT = {nat_rate:.2f};
 const NATW = {nat_wells:.2f};
 const NATP = {nat_private:.2f};
+const NRANK = {NRANK};
 const GREENS = [[0,'#f0eedb'],[0.35,'#b7d9a8'],[0.7,'#5aa469'],[1,'#1e6b3e']];
 const STATE = {json.dumps(STATE)};
 const PAPER = '#f4f1e6';
@@ -259,7 +290,7 @@ const layout = {{ margin: {{ l: 0, r: 0, t: 0, b: 0 }}, paper_bgcolor: PAPER, dr
   geo: {{ scope: 'usa', projection: {{ type: 'albers usa', scale: 1 }}, bgcolor: PAPER, showlakes: false,
          showland: true, landcolor: '#e8e4d4', subunitcolor: '#ffffff', subunitwidth: 0.8 }},
   hoverlabel: {{ bgcolor: '#fff', bordercolor: '#e3dfcf', font: {{ family: 'Inter, sans-serif', size: 13, color: '#1f2933' }} }} }};
-Plotly.newPlot('map', [trace(cur), hl, spikes()], layout, {{ displayModeBar: false, responsive: true, scrollZoom: false }});
+Plotly.newPlot('map', [trace(cur), hl, spikes(), {{ type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip' }}], layout, {{ displayModeBar: false, responsive: true, scrollZoom: false }});
 
 function legend() {{
   const L = LAYERS[cur];
@@ -271,7 +302,7 @@ legend();
 document.querySelectorAll('.chip').forEach(b => b.onclick = () => {{
   document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b));
   cur = b.dataset.k;
-  Plotly.react('map', [trace(cur), Object.assign({{}}, hl), spikes()], document.getElementById('map').layout);
+  if (!selState) Plotly.react('map', [trace(cur), Object.assign({{}}, hl), spikes(), {{ type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip' }}], document.getElementById('map').layout);
   legend();
 }});
 document.getElementById('spk').onchange = () => Plotly.restyle('map', {{ visible: document.getElementById('spk').checked }}, [2]);
@@ -280,24 +311,65 @@ function show(i) {{
   const S = STATE[D.state[i]] || {{}};
   document.getElementById('profile').innerHTML = '<b class="big">' + D.label[i] + '</b> &middot; ' + fmt(D.systems[i]) +
     ' community systems serving ' + fmt(D.served[i]) + ' people' +
-    '<div class="cmp"><div><span>On private wells (not on a public system)</span><b>' + pct(D.private[i]) + '</b> here &middot; ' + pct(NATP) + ' U.S.</div>' +
+    '<div class="cmp"><div><span>On private wells (not on a public system)</span><b>' + pct(D.private[i]) + '</b> here &middot; ' + pct(S.private) + ' ' + D.state[i] + ' &middot; ' + pct(NATP) + ' U.S.</div>' +
     '<div><span>Community systems: on well water</span><b>' + pct(D.wells[i]) + '</b> here &middot; ' + pct(S.wells) + ' ' + D.state[i] + ' &middot; ' + pct(NATW) + ' U.S.</div>' +
     '<div><span>Small systems with a violation</span><b>' + (D.viol[i] === null ? 'too few to rate' : pct(D.viol[i])) + '</b> here &middot; ' +
     pct(S.viol) + ' ' + D.state[i] + ' &middot; ' + pct(NAT) + ' U.S.</div></div>';
 }}
-document.getElementById('map').on('plotly_hover', e => {{ if (e.points[0].curveNumber === 0) show(e.points[0].pointIndex); }});
-document.getElementById('map').on('plotly_click', e => {{ if (e.points[0].curveNumber === 0) show(e.points[0].pointIndex); }});
+
+// ---- selection state: a whole state, and optionally one county in it; mirrored in the address (#MN or #27053) ----
+const hlc = {{ type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip',
+              colorscale: [[0,'rgba(0,0,0,0)'],[1,'rgba(0,0,0,0)']], marker: {{ line: {{ color: '#1f2933', width: 2.5 }} }} }};
+let selState = null, selCounty = null;
+const ordinal = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+function draw() {{
+  const S = selState ? STATE[selState] : null;
+  hl.locations = S ? D.fips.filter((f, i) => D.state[i] === selState) : []; hl.z = hl.locations.map(() => 0);
+  hl.marker = {{ line: {{ color: '#1f2933', width: 0.8 }} }};
+  hlc.locations = selCounty === null ? [] : [D.fips[selCounty]]; hlc.z = hlc.locations.map(() => 0);
+  const zoomed = S && S.center;
+  const geo = Object.assign({{}}, layout.geo, zoomed ? {{ center: {{ lon: S.center[0], lat: S.center[1] }}, projection: {{ type: 'albers usa', scale: S.scale }} }}
+                                                   : {{ center: {{}}, projection: {{ type: 'albers usa', scale: 1 }} }});
+  Plotly.react('map', [trace(cur), hl, Object.assign(spikes(), zoomed ? {{ visible: false }} : {{}}), hlc],
+               Object.assign({{}}, document.getElementById('map').layout, {{ geo }}));
+  const bar = document.getElementById('statebar');
+  if (!S) {{ bar.hidden = true; return; }}
+  bar.hidden = false;
+  bar.innerHTML = '<div><b>' + S.name + '</b> &middot; ' + fmt(S.systems) + ' community systems &middot; ' +
+    (S.viol === null ? '' : pct(S.viol) + ' of small systems had a violation' + (S.rank ? ' (' + (S.rank <= NRANK / 2 ? ordinal(S.rank) + ' lowest' : ordinal(NRANK - S.rank + 1) + ' highest') + ' of ' + NRANK + ' states)' : '') + ' &middot; ') +
+    pct(S.wells) + ' on well water &middot; ' + pct(S.private) + ' on private wells</div>' +
+    '<div class="btns"><button id="copy">Copy link</button><button id="back">&larr; All states</button></div>';
+  document.getElementById('back').onclick = () => select(null, null);
+  document.getElementById('copy').onclick = ev => {{
+    try {{ navigator.clipboard.writeText(location.href); ev.target.textContent = 'Link copied'; }}
+    catch (e) {{ ev.target.textContent = 'Copy the address bar'; }}
+  }};
+}}
+function select(state, county) {{
+  selState = state; selCounty = county;
+  const h = county !== null ? '#' + D.fips[county] : state ? '#' + state : '';
+  try {{ history.replaceState(null, '', location.pathname + location.search + h); }} catch (e) {{}}
+  draw();
+  if (county !== null) show(county);
+}}
+const onCounty = e => {{ const p = e.points[0]; return p && p.curveNumber === 0 ? p.pointIndex : null; }};
+document.getElementById('map').on('plotly_hover', e => {{ const i = onCounty(e); if (i !== null) show(i); }});
+document.getElementById('map').on('plotly_click', e => {{ const i = onCounty(e); if (i !== null) select(D.state[i], i); }});
 
 const dl = document.getElementById('counties');
 dl.innerHTML = D.label.map(l => '<option value="' + l + '">').join('');
 document.getElementById('find').addEventListener('change', ev => {{
   const i = D.label.indexOf(ev.target.value);
-  if (i < 0) return;
-  hl.locations = [D.fips[i]]; hl.z = [0];
-  Plotly.react('map', [trace(cur), hl, Object.assign(spikes(), {{ visible: false }})], Object.assign({{}}, document.getElementById('map').layout,
-    {{ geo: Object.assign({{}}, layout.geo, {{ center: {{ lon: D.cent[i][0], lat: D.cent[i][1] }}, projection: {{ type: 'albers usa', scale: 5 }} }}) }}));
-  show(i);
+  if (i >= 0) select(D.state[i], i);
 }});
+// re-draw with the current selection when the layer changes
+document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {{ if (selState) setTimeout(draw, 0); }}));
+// open on a shared link
+(function () {{
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (/^\\d{{5}}$/.test(h)) {{ const i = D.fips.indexOf(h); if (i >= 0) {{ select(D.state[i], i); document.getElementById('find').value = D.label[i]; }} }}
+  else if (STATE[h.toUpperCase()]) select(h.toUpperCase(), null);
+}})();
 </script>
 </body></html>
 """

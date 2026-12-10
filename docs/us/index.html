@@ -47,6 +47,11 @@
   .finds p { font-size:15px; line-height:1.6; margin:0 0 12px; }
   .toggle { font-size:13px; color:var(--muted); display:flex; gap:6px; align-items:center; margin-left:8px; }
   #profile b.big { font-size:17px; }
+  #statebar { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; background:#fff;
+              border:1px solid var(--line); border-radius:12px; padding:10px 14px; margin:10px 0 4px; font-size:14px; line-height:1.5; }
+  #statebar[hidden] { display:none; }
+  #statebar .btns { display:flex; gap:8px; }
+  #statebar button { font:inherit; font-size:13px; border:1px solid var(--line); background:var(--paper); border-radius:999px; padding:5px 12px; cursor:pointer; }
   .cmp { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-top:8px; }
   .cmp div { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:14px; }
   .cmp span { display:block; color:var(--muted); font-size:12px; }
@@ -79,7 +84,8 @@
     </div>
     <div id="map"></div>
     <div class="legend"><span id="lo"></span><div class="ramp" id="ramp"></div><span id="hi"></span></div>
-    <div id="profile" class="note">Hover or tap a county for details.</div>
+    <div id="statebar" hidden></div>
+    <div id="profile" class="note">Hover a county for details, or click one to zoom into its state.</div>
   </div>
   <p class="note">Community water systems only (year-round systems like city utilities), as of EPA's December 2026 download.
      Each system is counted in one home county. Private wells: USGS 2015 county estimates of people who supply their own water. Violation rates need at least 5 small systems in a county (1,343 counties qualify); the rest are left blank.
@@ -115,8 +121,9 @@ const D = {"fips":["01001","01003","01005","01007","01009","01011","01013","0101
 const NAT = 20.99;
 const NATW = 28.53;
 const NATP = 13.08;
+const NRANK = 49;
 const GREENS = [[0,'#f0eedb'],[0.35,'#b7d9a8'],[0.7,'#5aa469'],[1,'#1e6b3e']];
-const STATE = {"AK": {"viol": 46.3, "wells": 41.2}, "AL": {"viol": 6.5, "wells": 27.0}, "AR": {"viol": 32.3, "wells": 24.8}, "AZ": {"viol": 46.8, "wells": 41.6}, "CA": {"viol": 30.9, "wells": 16.4}, "CO": {"viol": 26.7, "wells": 5.7}, "CT": {"viol": 41.9, "wells": 8.3}, "DC": {"viol": null, "wells": 0.0}, "DE": {"viol": 8.7, "wells": 51.5}, "FL": {"viol": 5.5, "wells": 77.1}, "GA": {"viol": 3.1, "wells": 19.0}, "HI": {"viol": 4.7, "wells": 88.0}, "IA": {"viol": 5.0, "wells": 50.9}, "ID": {"viol": 23.0, "wells": 77.4}, "IL": {"viol": 18.2, "wells": 26.4}, "IN": {"viol": 34.5, "wells": 48.5}, "KS": {"viol": 20.2, "wells": 25.5}, "KY": {"viol": 17.2, "wells": 8.1}, "LA": {"viol": 45.2, "wells": 65.6}, "MA": {"viol": 7.5, "wells": 16.6}, "MD": {"viol": 37.8, "wells": 18.0}, "ME": {"viol": 14.7, "wells": 33.2}, "MI": {"viol": 22.7, "wells": 23.1}, "MN": {"viol": 9.6, "wells": 67.4}, "MO": {"viol": 12.7, "wells": 38.5}, "MS": {"viol": 33.5, "wells": 91.5}, "MT": {"viol": 8.8, "wells": 46.1}, "NC": {"viol": 14.8, "wells": 17.2}, "ND": {"viol": 10.2, "wells": 33.9}, "NE": {"viol": 9.6, "wells": 38.2}, "NH": {"viol": 15.3, "wells": 36.9}, "NJ": {"viol": 15.4, "wells": 25.6}, "NM": {"viol": 59.8, "wells": 47.9}, "NV": {"viol": 23.3, "wells": 9.1}, "NY": {"viol": 7.2, "wells": 21.4}, "OH": {"viol": 17.9, "wells": 27.0}, "OK": {"viol": 70.0, "wells": 13.5}, "OR": {"viol": 28.4, "wells": 16.9}, "PA": {"viol": 27.4, "wells": 11.9}, "RI": {"viol": 19.6, "wells": 15.6}, "SC": {"viol": 15.2, "wells": 12.0}, "SD": {"viol": 14.0, "wells": 40.2}, "TN": {"viol": 7.0, "wells": 18.7}, "TX": {"viol": 38.7, "wells": 18.3}, "UT": {"viol": 23.3, "wells": 24.1}, "VA": {"viol": 6.8, "wells": 8.3}, "VT": {"viol": 15.5, "wells": 40.7}, "WA": {"viol": 6.5, "wells": 38.9}, "WI": {"viol": 26.7, "wells": 54.4}, "WV": {"viol": 37.9, "wells": 13.6}, "WY": {"viol": 21.9, "wells": 29.6}};
+const STATE = {"AK": {"viol": 46.3, "wells": 41.2, "rank": 46, "systems": 407, "served": 700482, "name": "Alaska", "private": 25.6}, "AL": {"viol": 6.5, "wells": 27.0, "rank": 5, "systems": 501, "served": 6404329, "name": "Alabama", "private": 11.1, "center": [-86.72, 32.79], "scale": 5.58}, "AR": {"viol": 32.3, "wells": 24.8, "rank": 38, "systems": 658, "served": 3068335, "name": "Arkansas", "private": 4.9, "center": [-92.2, 34.78], "scale": 7.04}, "AZ": {"viol": 46.8, "wells": 41.6, "rank": 47, "systems": 746, "served": 7127230, "name": "Arizona", "private": 3.2, "center": [-111.64, 33.64], "scale": 5.71}, "CA": {"viol": 30.9, "wells": 16.4, "rank": 37, "systems": 2803, "served": 39808809, "name": "California", "private": 3.7, "center": [-119.61, 37.34], "scale": 2.67}, "CO": {"viol": 26.7, "wells": 5.7, "rank": 34, "systems": 1058, "served": 7195786, "name": "Colorado", "private": 5.3, "center": [-105.51, 38.99], "scale": 4.75}, "CT": {"viol": 41.9, "wells": 8.3, "rank": 44, "systems": 474, "served": 2726989, "name": "Connecticut", "private": 24.0, "center": [-72.66, 41.58], "scale": 8}, "DC": {"viol": null, "wells": 0.0, "rank": null, "systems": 4, "served": 669534, "name": "District of Columbia", "private": 0.0, "center": [-77.02, 38.91], "scale": 8}, "DE": {"viol": 8.7, "wells": 51.5, "rank": 11, "systems": 204, "served": 1025658, "name": "Delaware", "private": 19.2, "center": [-75.53, 39.1], "scale": 8}, "FL": {"viol": 5.5, "wells": 77.1, "rank": 4, "systems": 1592, "served": 22112047, "name": "Florida", "private": 12.1, "center": [-83.89, 28.17], "scale": 4.21}, "GA": {"viol": 3.1, "wells": 19.0, "rank": 1, "systems": 1743, "served": 10631360, "name": "Georgia", "private": 14.8, "center": [-83.3, 32.82], "scale": 5.49}, "HI": {"viol": 4.7, "wells": 88.0, "rank": 2, "systems": 118, "served": 1507181, "name": "Hawaii", "private": 3.9}, "IA": {"viol": 5.0, "wells": 50.9, "rank": 3, "systems": 1082, "served": 3043606, "name": "Iowa", "private": 15.8, "center": [-93.39, 41.98], "scale": 5.25}, "ID": {"viol": 23.0, "wells": 77.4, "rank": 30, "systems": 762, "served": 1580474, "name": "Idaho", "private": 23.9, "center": [-114.04, 45.43], "scale": 3.56}, "IL": {"viol": 18.2, "wells": 26.4, "rank": 25, "systems": 1788, "served": 12097801, "name": "Illinois", "private": 9.0, "center": [-89.45, 39.76], "scale": 4.45}, "IN": {"viol": 34.5, "wells": 48.5, "rank": 40, "systems": 767, "served": 5241495, "name": "Indiana", "private": 25.3, "center": [-86.39, 39.82], "scale": 6.32}, "KS": {"viol": 20.2, "wells": 25.5, "rank": 27, "systems": 853, "served": 2873163, "name": "Kansas", "private": 5.1, "center": [-98.28, 38.49], "scale": 4.26}, "KY": {"viol": 17.2, "wells": 8.1, "rank": null, "systems": 372, "served": 5054309, "name": "Kentucky", "private": 10.0, "center": [-85.69, 37.76], "scale": 4.45}, "LA": {"viol": 45.2, "wells": 65.6, "rank": 45, "systems": 898, "served": 5248290, "name": "Louisiana", "private": 10.5, "center": [-91.76, 31.14], "scale": 6.62}, "MA": {"viol": 7.5, "wells": 16.6, "rank": 10, "systems": 528, "served": 10829918, "name": "Massachusetts", "private": 9.1, "center": [-71.58, 41.99], "scale": 8}, "MD": {"viol": 37.8, "wells": 18.0, "rank": 41, "systems": 460, "served": 5531909, "name": "Maryland", "private": 23.7, "center": [-77.34, 38.84], "scale": 7.59}, "ME": {"viol": 14.7, "wells": 33.2, "rank": 18, "systems": 386, "served": 691894, "name": "Maine", "private": 49.7, "center": [-69.11, 44.95], "scale": 7.54}, "MI": {"viol": 22.7, "wells": 23.1, "rank": 29, "systems": 1376, "served": 7428120, "name": "Michigan", "private": 26.2, "center": [-86.18, 44.62], "scale": 4.19}, "MN": {"viol": 9.6, "wells": 67.4, "rank": 14, "systems": 969, "served": 4694451, "name": "Minnesota", "private": 21.4, "center": [-93.64, 46.25], "scale": 4.47}, "MO": {"viol": 12.7, "wells": 38.5, "rank": 16, "systems": 1434, "served": 5712206, "name": "Missouri", "private": 13.5, "center": [-92.36, 38.35], "scale": 4.91}, "MS": {"viol": 33.5, "wells": 91.5, "rank": 39, "systems": 1011, "served": 3205473, "name": "Mississippi", "private": 14.5, "center": [-89.78, 32.67], "scale": 5.12}, "MT": {"viol": 8.8, "wells": 46.1, "rank": 12, "systems": 804, "served": 794404, "name": "Montana", "private": 29.5, "center": [-109.82, 46.97], "scale": 2.66}, "NC": {"viol": 14.8, "wells": 17.2, "rank": 19, "systems": 1978, "served": 9718775, "name": "North Carolina", "private": 24.0, "center": [-79.96, 35.28], "scale": 3.67}, "ND": {"viol": 10.2, "wells": 33.9, "rank": 15, "systems": 305, "served": 706282, "name": "North Dakota", "private": 6.1, "center": [-100.38, 47.47], "scale": 4.36}, "NE": {"viol": 9.6, "wells": 38.2, "rank": 13, "systems": 583, "served": 1707033, "name": "Nebraska", "private": 9.0, "center": [-99.74, 41.52], "scale": 3.72}, "NH": {"viol": 15.3, "wells": 36.9, "rank": 21, "systems": 706, "served": 922880, "name": "New Hampshire", "private": 37.4, "center": [-71.66, 43.82], "scale": 8}, "NJ": {"viol": 15.4, "wells": 25.6, "rank": 22, "systems": 555, "served": 8903838, "name": "New Jersey", "private": 10.8, "center": [-74.67, 40.13], "scale": 8}, "NM": {"viol": 59.8, "wells": 47.9, "rank": 48, "systems": 557, "served": 1930391, "name": "New Mexico", "private": 14.0, "center": [-106.08, 34.38], "scale": 5.17}, "NV": {"viol": 23.3, "wells": 9.1, "rank": 32, "systems": 193, "served": 3121600, "name": "Nevada", "private": 6.7, "center": [-117.34, 38.71], "scale": 4.14}, "NY": {"viol": 7.2, "wells": 21.4, "rank": 9, "systems": 2245, "served": 18265211, "name": "New York", "private": 12.6, "center": [-76.14, 42.66], "scale": 4.66}, "OH": {"viol": 17.9, "wells": 27.0, "rank": 24, "systems": 1122, "served": 10526227, "name": "Ohio", "private": 16.0, "center": [-82.69, 40.17], "scale": 7.55}, "OK": {"viol": 70.0, "wells": 13.5, "rank": 49, "systems": 890, "served": 3666142, "name": "Oklahoma", "private": 9.1, "center": [-98.59, 35.39], "scale": 3.82}, "OR": {"viol": 28.4, "wells": 16.9, "rank": 36, "systems": 939, "served": 3750151, "name": "Oregon", "private": 15.7, "center": [-120.67, 44.18], "scale": 4.22}, "PA": {"viol": 27.4, "wells": 11.9, "rank": 35, "systems": 1849, "served": 11466690, "name": "Pennsylvania", "private": 27.1, "center": [-77.68, 40.92], "scale": 5.63}, "RI": {"viol": 19.6, "wells": 15.6, "rank": 26, "systems": 88, "served": 1065084, "name": "Rhode Island", "private": 10.7, "center": [-71.39, 41.68], "scale": 8}, "SC": {"viol": 15.2, "wells": 12.0, "rank": 20, "systems": 559, "served": 4778679, "name": "South Carolina", "private": 24.2, "center": [-81.04, 33.69], "scale": 7.21}, "SD": {"viol": 14.0, "wells": 40.2, "rank": 17, "systems": 463, "served": 880763, "name": "South Dakota", "private": 14.6, "center": [-100.24, 44.3], "scale": 4.2}, "TN": {"viol": 7.0, "wells": 18.7, "rank": 8, "systems": 445, "served": 7927701, "name": "Tennessee", "private": 9.0, "center": [-85.88, 35.82], "scale": 3.74}, "TX": {"viol": 38.7, "wells": 18.3, "rank": 43, "systems": 4757, "served": 33224489, "name": "Texas", "private": 4.8, "center": [-99.96, 31.21], "scale": 2.28}, "UT": {"viol": 23.3, "wells": 24.1, "rank": 31, "systems": 502, "served": 3724336, "name": "Utah", "private": 2.0, "center": [-111.49, 39.46], "scale": 5.18}, "VA": {"viol": 6.8, "wells": 8.3, "rank": 7, "systems": 1005, "served": 4673479, "name": "Virginia", "private": 18.6, "center": [-79.34, 37.91], "scale": 4.14}, "VT": {"viol": 15.5, "wells": 40.7, "rank": 23, "systems": 404, "served": 465050, "name": "Vermont", "private": 38.9, "center": [-72.51, 43.89], "scale": 8}, "WA": {"viol": 6.5, "wells": 38.9, "rank": 6, "systems": 2309, "served": 9565771, "name": "Washington", "private": 14.3, "center": [-120.63, 47.31], "scale": 4.36}, "WI": {"viol": 26.7, "wells": 54.4, "rank": 33, "systems": 1022, "served": 4242884, "name": "Wisconsin", "private": 27.7, "center": [-89.86, 44.48], "scale": 5.78}, "WV": {"viol": 37.9, "wells": 13.6, "rank": 42, "systems": 413, "served": 1555886, "name": "West Virginia", "private": 21.2, "center": [-80.15, 38.96], "scale": 6.59}, "WY": {"viol": 21.9, "wells": 29.6, "rank": 28, "systems": 323, "served": 535917, "name": "Wyoming", "private": 20.3, "center": [-107.58, 43.02], "scale": 4.65}};
 const PAPER = '#f4f1e6';
 const BLUES = [[0,'#eef2ee'],[0.35,'#b9cfdf'],[0.7,'#5a8dbb'],[1,'#1f4e79']];
 // green = below the national rate, cream = about average, blue = above (like a happiness map: green good)
@@ -160,7 +167,7 @@ const layout = { margin: { l: 0, r: 0, t: 0, b: 0 }, paper_bgcolor: PAPER, dragm
   geo: { scope: 'usa', projection: { type: 'albers usa', scale: 1 }, bgcolor: PAPER, showlakes: false,
          showland: true, landcolor: '#e8e4d4', subunitcolor: '#ffffff', subunitwidth: 0.8 },
   hoverlabel: { bgcolor: '#fff', bordercolor: '#e3dfcf', font: { family: 'Inter, sans-serif', size: 13, color: '#1f2933' } } };
-Plotly.newPlot('map', [trace(cur), hl, spikes()], layout, { displayModeBar: false, responsive: true, scrollZoom: false });
+Plotly.newPlot('map', [trace(cur), hl, spikes(), { type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip' }], layout, { displayModeBar: false, responsive: true, scrollZoom: false });
 
 function legend() {
   const L = LAYERS[cur];
@@ -172,7 +179,7 @@ legend();
 document.querySelectorAll('.chip').forEach(b => b.onclick = () => {
   document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b));
   cur = b.dataset.k;
-  Plotly.react('map', [trace(cur), Object.assign({}, hl), spikes()], document.getElementById('map').layout);
+  if (!selState) Plotly.react('map', [trace(cur), Object.assign({}, hl), spikes(), { type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip' }], document.getElementById('map').layout);
   legend();
 });
 document.getElementById('spk').onchange = () => Plotly.restyle('map', { visible: document.getElementById('spk').checked }, [2]);
@@ -181,23 +188,64 @@ function show(i) {
   const S = STATE[D.state[i]] || {};
   document.getElementById('profile').innerHTML = '<b class="big">' + D.label[i] + '</b> &middot; ' + fmt(D.systems[i]) +
     ' community systems serving ' + fmt(D.served[i]) + ' people' +
-    '<div class="cmp"><div><span>On private wells (not on a public system)</span><b>' + pct(D.private[i]) + '</b> here &middot; ' + pct(NATP) + ' U.S.</div>' +
+    '<div class="cmp"><div><span>On private wells (not on a public system)</span><b>' + pct(D.private[i]) + '</b> here &middot; ' + pct(S.private) + ' ' + D.state[i] + ' &middot; ' + pct(NATP) + ' U.S.</div>' +
     '<div><span>Community systems: on well water</span><b>' + pct(D.wells[i]) + '</b> here &middot; ' + pct(S.wells) + ' ' + D.state[i] + ' &middot; ' + pct(NATW) + ' U.S.</div>' +
     '<div><span>Small systems with a violation</span><b>' + (D.viol[i] === null ? 'too few to rate' : pct(D.viol[i])) + '</b> here &middot; ' +
     pct(S.viol) + ' ' + D.state[i] + ' &middot; ' + pct(NAT) + ' U.S.</div></div>';
 }
-document.getElementById('map').on('plotly_hover', e => { if (e.points[0].curveNumber === 0) show(e.points[0].pointIndex); });
-document.getElementById('map').on('plotly_click', e => { if (e.points[0].curveNumber === 0) show(e.points[0].pointIndex); });
+
+// ---- selection state: a whole state, and optionally one county in it; mirrored in the address (#MN or #27053) ----
+const hlc = { type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip',
+              colorscale: [[0,'rgba(0,0,0,0)'],[1,'rgba(0,0,0,0)']], marker: { line: { color: '#1f2933', width: 2.5 } } };
+let selState = null, selCounty = null;
+const ordinal = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+function draw() {
+  const S = selState ? STATE[selState] : null;
+  hl.locations = S ? D.fips.filter((f, i) => D.state[i] === selState) : []; hl.z = hl.locations.map(() => 0);
+  hl.marker = { line: { color: '#1f2933', width: 0.8 } };
+  hlc.locations = selCounty === null ? [] : [D.fips[selCounty]]; hlc.z = hlc.locations.map(() => 0);
+  const zoomed = S && S.center;
+  const geo = Object.assign({}, layout.geo, zoomed ? { center: { lon: S.center[0], lat: S.center[1] }, projection: { type: 'albers usa', scale: S.scale } }
+                                                   : { center: {}, projection: { type: 'albers usa', scale: 1 } });
+  Plotly.react('map', [trace(cur), hl, Object.assign(spikes(), zoomed ? { visible: false } : {}), hlc],
+               Object.assign({}, document.getElementById('map').layout, { geo }));
+  const bar = document.getElementById('statebar');
+  if (!S) { bar.hidden = true; return; }
+  bar.hidden = false;
+  bar.innerHTML = '<div><b>' + S.name + '</b> &middot; ' + fmt(S.systems) + ' community systems &middot; ' +
+    (S.viol === null ? '' : pct(S.viol) + ' of small systems had a violation' + (S.rank ? ' (' + (S.rank <= NRANK / 2 ? ordinal(S.rank) + ' lowest' : ordinal(NRANK - S.rank + 1) + ' highest') + ' of ' + NRANK + ' states)' : '') + ' &middot; ') +
+    pct(S.wells) + ' on well water &middot; ' + pct(S.private) + ' on private wells</div>' +
+    '<div class="btns"><button id="copy">Copy link</button><button id="back">&larr; All states</button></div>';
+  document.getElementById('back').onclick = () => select(null, null);
+  document.getElementById('copy').onclick = ev => {
+    try { navigator.clipboard.writeText(location.href); ev.target.textContent = 'Link copied'; }
+    catch (e) { ev.target.textContent = 'Copy the address bar'; }
+  };
+}
+function select(state, county) {
+  selState = state; selCounty = county;
+  const h = county !== null ? '#' + D.fips[county] : state ? '#' + state : '';
+  try { history.replaceState(null, '', location.pathname + location.search + h); } catch (e) {}
+  draw();
+  if (county !== null) show(county);
+}
+const onCounty = e => { const p = e.points[0]; return p && p.curveNumber === 0 ? p.pointIndex : null; };
+document.getElementById('map').on('plotly_hover', e => { const i = onCounty(e); if (i !== null) show(i); });
+document.getElementById('map').on('plotly_click', e => { const i = onCounty(e); if (i !== null) select(D.state[i], i); });
 
 const dl = document.getElementById('counties');
 dl.innerHTML = D.label.map(l => '<option value="' + l + '">').join('');
 document.getElementById('find').addEventListener('change', ev => {
   const i = D.label.indexOf(ev.target.value);
-  if (i < 0) return;
-  hl.locations = [D.fips[i]]; hl.z = [0];
-  Plotly.react('map', [trace(cur), hl, Object.assign(spikes(), { visible: false })], Object.assign({}, document.getElementById('map').layout,
-    { geo: Object.assign({}, layout.geo, { center: { lon: D.cent[i][0], lat: D.cent[i][1] }, projection: { type: 'albers usa', scale: 5 } }) }));
-  show(i);
+  if (i >= 0) select(D.state[i], i);
 });
+// re-draw with the current selection when the layer changes
+document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { if (selState) setTimeout(draw, 0); }));
+// open on a shared link
+(function () {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (/^\d{5}$/.test(h)) { const i = D.fips.indexOf(h); if (i >= 0) { select(D.state[i], i); document.getElementById('find').value = D.label[i]; } }
+  else if (STATE[h.toUpperCase()]) select(h.toUpperCase(), null);
+})();
 </script>
 </body></html>
