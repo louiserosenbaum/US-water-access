@@ -45,7 +45,7 @@
   <p class="lede">Every county's community water systems, from EPA's drinking water records. Pick a layer, or find your county.
      About <b>29%</b> of people on community systems get groundwater from wells, and
      <b>21%</b> of small systems (under 500 people) had a health-based violation in the last five years.
-     Another <b>43 million</b> people (13%) aren't on a public system at all, mostly private wells that federal rules don't cover.</p>
+     About <b>43 million</b> people (13%) aren't on a public system at all, mostly private wells that federal rules don't cover.</p>
 
   <div class="card">
     <div class="bar">
@@ -109,7 +109,7 @@ const LAYERS = {
   wells:   { z: D.wells, cs: BLUES, zmin: 0, zmax: 100, lo: '0% on wells', hi: '100% on wells',
              tip: i => D.wells[i] === null ? 'no data' : D.wells[i].toFixed(0) + '% of people served get well water' },
   private: { z: D.private, cs: GREENS, zmin: 0, zmax: 80, lo: '0% on private wells', hi: '80%+',
-             tip: i => D.private[i] === null ? 'no estimate' : D.private[i].toFixed(0) + '% of people supply their own water (mostly private wells)' },
+             tip: i => D.private[i] === null ? 'no estimate' : D.private[i].toFixed(0) + '% of people supply their own water (mostly private wells, 2015)' },
   viol:    { z: D.viol, cs: DIV, zmin: 0, zmax: 2 * NAT, lo: '0%', hi: Math.round(2 * NAT) + '%+ (national ' + Math.round(NAT) + '%)',
              tip: i => D.viol[i] === null ? 'too few small systems to rate (' + D.small[i] + ')'
                      : D.small_hit[i] + ' of ' + D.small[i] + ' small systems (' + D.viol[i].toFixed(0) + '%) had a health-based violation' },

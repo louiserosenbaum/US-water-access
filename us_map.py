@@ -4,6 +4,7 @@ Inputs (all small, all in the repo): output/us_county_summary.csv, output/us_tri
 data/geo/us_counties.json. Run us_build.py first to refresh the CSVs.
 """
 import json
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -21,9 +22,18 @@ for f in geo["features"]:
     cents[f["id"]] = [round(c.x, 3), round(c.y, 3)]
 
 d = pd.read_csv("output/us_county_summary.csv", dtype={"fips": str})
-pw = pd.read_csv("output/us_private_wells.csv", dtype={"fips": str})
+# Private wells: USGS 2020 household estimates (lower 48). Falls back to 2015 people estimates if 2020 isn't built.
+# 2020 is off by default: it classes whole census blocks as self-supplied or not, so it misses mixed suburban
+# blocks (Anoka County MN: 12% in 2020 vs. 24% in USGS 2015 and 23% in this project's own Minnesota estimate).
+P2020 = os.environ.get("USE_2020_WELLS") == "1" and Path("output/us_private_wells_2020.csv").exists()
+if P2020:
+    pw = pd.read_csv("output/us_private_wells_2020.csv", dtype={"fips": str}).rename(
+        columns={"pct_self_supplied_2020": "pct_self_supplied", "self_supplied_households_2020": "self_supplied", "households_2020": "base"})
+else:
+    pw = pd.read_csv("output/us_private_wells.csv", dtype={"fips": str}).rename(
+        columns={"self_supplied_2015": "self_supplied", "population_2015": "base"})
 # Counties with private-well estimates but no community system still belong on the map
-d = d.merge(pw[["fips", "pct_self_supplied", "self_supplied_2015"]], on="fips", how="outer")
+d = d.merge(pw[["fips", "pct_self_supplied", "self_supplied"]], on="fips", how="outer")
 d = d[d["fips"].isin(names)].copy()
 FIPS_STATE = {"01":"AL","02":"AK","04":"AZ","05":"AR","06":"CA","08":"CO","09":"CT","10":"DE","11":"DC","12":"FL","13":"GA",
   "15":"HI","16":"ID","17":"IL","18":"IN","19":"IA","20":"KS","21":"KY","22":"LA","23":"ME","24":"MD","25":"MA","26":"MI",
@@ -34,8 +44,10 @@ d["state"] = d["state"].fillna(d["fips"].str[:2].map(FIPS_STATE))
 d = d[d["state"].notna()]
 for c in ["systems", "people_served", "small_systems", "small_with_violation"]:
     d[c] = d[c].fillna(0)
-nat_private = 100 * pw["self_supplied_2015"].sum() / pw["population_2015"].sum()
-private_m = pw["self_supplied_2015"].sum() / 1e6
+nat_private = 100 * pw["self_supplied"].sum() / pw["base"].sum()
+private_m = pw["self_supplied"].sum() / 1e6
+PW_UNIT = "households" if P2020 else "people"
+PW_YEAR = "2020" if P2020 else "2015"
 d["name"] = d["fips"].map(names)
 d["wells_pct"] = (100 * d["share_on_wells"]).round(1)
 d["viol_pct"] = (100 * d["small_with_violation"] / d["small_systems"]).where(d["small_systems"] >= MIN_SMALL).round(1)
@@ -145,7 +157,7 @@ html = f"""<!DOCTYPE html>
   <p class="lede">Every county's community water systems, from EPA's drinking water records. Pick a layer, or find your county.
      About <b>{nat_wells:.0f}%</b> of people on community systems get groundwater from wells, and
      <b>{nat_rate:.0f}%</b> of small systems (under 500 people) had a health-based violation in the last five years.
-     Another <b>{private_m:.0f} million</b> people ({nat_private:.0f}%) aren't on a public system at all, mostly private wells that federal rules don't cover.</p>
+     About <b>{private_m:.0f} million</b> {PW_UNIT} ({nat_private:.0f}%) aren't on a public system at all, mostly private wells that federal rules don't cover.</p>
 
   <div class="card">
     <div class="bar">
@@ -164,7 +176,7 @@ html = f"""<!DOCTYPE html>
     <div id="profile" class="note">Hover or tap a county for details.</div>
   </div>
   <p class="note">Community water systems only (year-round systems like city utilities), as of EPA's {pd.Timestamp.today():%B %Y} download.
-     Each system is counted in one home county. Private wells: USGS 2015 county estimates of people who supply their own water. Violation rates need at least {MIN_SMALL} small systems in a county ({counties_rated:,} counties qualify); the rest are left blank.
+     Each system is counted in one home county. Private wells: {'USGS 2020 modeled estimates of households that supply their own water, lower 48 states (Alaska and Hawaii not covered)' if P2020 else 'USGS 2015 county estimates of people who supply their own water'}. Violation rates need at least {MIN_SMALL} small systems in a county ({counties_rated:,} counties qualify); the rest are left blank.
      Tribal systems are regulated by EPA and tied to tribal lands rather than counties, so they are compared by region below.</p>
 
   <h2>What stands out</h2>
@@ -209,7 +221,7 @@ const LAYERS = {{
   wells:   {{ z: D.wells, cs: BLUES, zmin: 0, zmax: 100, lo: '0% on wells', hi: '100% on wells',
              tip: i => D.wells[i] === null ? 'no data' : D.wells[i].toFixed(0) + '% of people served get well water' }},
   private: {{ z: D.private, cs: GREENS, zmin: 0, zmax: 80, lo: '0% on private wells', hi: '80%+',
-             tip: i => D.private[i] === null ? 'no estimate' : D.private[i].toFixed(0) + '% of people supply their own water (mostly private wells)' }},
+             tip: i => D.private[i] === null ? 'no estimate' : D.private[i].toFixed(0) + '% of {PW_UNIT} supply their own water (mostly private wells, {PW_YEAR})' }},
   viol:    {{ z: D.viol, cs: DIV, zmin: 0, zmax: 2 * NAT, lo: '0%', hi: Math.round(2 * NAT) + '%+ (national ' + Math.round(NAT) + '%)',
              tip: i => D.viol[i] === null ? 'too few small systems to rate (' + D.small[i] + ')'
                      : D.small_hit[i] + ' of ' + D.small[i] + ' small systems (' + D.viol[i].toFixed(0) + '%) had a health-based violation' }},

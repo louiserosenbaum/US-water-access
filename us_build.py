@@ -78,3 +78,18 @@ if USGS.exists():
     print("Wrote output/us_private_wells.csv")
 else:
     print("Skipping private wells (data/raw/usco2015v2.0.csv not found)")
+
+
+# Newer: USGS 2020 modeled estimates (Larsen and others, 2025, doi:10.5066/P13BILQT), lower 48 only.
+# Each 2020 census block is classed as mostly self-supplied or not; this sums households by county.
+# Built on the laptop from data.zip -> 2020_estimation_data/2020_block_ss_estimates.csv (171 MB) as:
+#   SELECT LEFT(LPAD(geoid, 15, '0'), 5) fips, SUM(bl_hous) households_2020,
+#          SUM(bl_hous) FILTER (ssup_flg = 1) self_supplied_households_2020 ... GROUP BY 1
+USGS20 = RAW / "usgs_2020_ss_households_county.csv"
+if USGS20.exists():
+    con.execute(f"""COPY (
+      SELECT LPAD(fips::VARCHAR, 5, '0') AS fips, households_2020,
+             COALESCE(self_supplied_households_2020, 0) AS self_supplied_households_2020,
+             ROUND(100 * COALESCE(self_supplied_households_2020, 0) / NULLIF(households_2020, 0), 1) AS pct_self_supplied_2020
+      FROM read_csv('{USGS20}', types = {{'fips': 'VARCHAR'}}) ORDER BY 1) TO 'output/us_private_wells_2020.csv' (HEADER)""")
+    print("Wrote output/us_private_wells_2020.csv")
