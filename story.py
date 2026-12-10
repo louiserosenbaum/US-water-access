@@ -92,6 +92,25 @@ odds_ratio = (t_hit * (s_n - s_hit)) / ((t_n - t_hit) * s_hit)
 t_lo, t_hi = wilson(t_hit, t_n)
 s_lo, s_hi = wilson(s_hit, s_n)
 
+# National context from sql/06_national_tribal.sql (output/us_tribal_by_region.csv), if it has been run
+_us = Path("output/us_tribal_by_region.csv")
+if _us.exists():
+    _tr = pd.read_csv(_us, dtype={"epa_region": str})
+    us_t_hit, us_t_n = int(_tr.tribal_with_violation.sum()), int(_tr.tribal_systems.sum())
+    us_s_hit, us_s_n = int(_tr.state_with_violation.sum()), int(_tr.state_systems.sum())
+    us_ratio = (us_t_hit / us_t_n) / (us_s_hit / us_s_n)
+    _big = _tr[_tr.tribal_systems >= 10]
+    us_hi = _big.loc[_big.ratio.idxmax()]
+    _r5 = _tr[_tr.epa_region == "05"].iloc[0]
+    r5_other_n, r5_other_hit = int(_r5.tribal_systems) - t_n, int(_r5.tribal_with_violation) - t_hit
+    NATIONAL_NOTE = (f'<p><b>Nationally, the gap is smaller.</b> Across EPA regions, {100*us_t_hit/us_t_n:.0f}% of small tribal systems had a recorded '
+                     f'health-based violation, versus {100*us_s_hit/us_s_n:.0f}% of similar state systems, about {us_ratio:.1f}x. It ranges from '
+                     f'{us_hi.ratio:.1f}x in the Pacific Northwest to reversed in the South Central states. Minnesota stands out even in its own region: '
+                     f'the other {r5_other_n} small tribal systems in EPA Region 5 had {r5_other_hit if r5_other_hit else "none"}. '
+                     f'<a href="us/">See the national map &rarr;</a></p>')
+else:
+    NATIONAL_NOTE = ""
+
 big = sys_df[sys_df["population_served"] >= 10_000]
 pct_big_viol = 100 * big["has_violation"].mean()
 pct_small_viol = 100 * small["has_violation"].mean()
@@ -933,6 +952,7 @@ html = f"""<!DOCTYPE html>
   <p class="note">Fisher's exact test, p = {fisher_p:.3f} (odds ratio {odds_ratio:.1f}). 95% Wilson intervals: tribal {t_lo:.0f}&ndash;{t_hi:.0f}%,
      state-regulated {s_lo:.0f}&ndash;{s_hi:.0f}%. With n = {t_n} the tribal estimate is imprecise, but the gap is unlikely to be chance.
      Recorded violations reflect testing and reporting, not water quality directly.</p>
+  {NATIONAL_NOTE}
 </section>
 
 <section>
@@ -958,7 +978,7 @@ html = f"""<!DOCTYPE html>
   Data: EPA SDWIS via ECHO (SDWA public water systems, geographic areas, and violations/enforcement files); U.S. Census Bureau Vintage 2025 county population estimates; Minnesota Department of Health for the 1.2 million private well users figure; Water Quality Portal (USGS, EPA, and Minnesota agencies) for calcium and magnesium in well water, used to calculate hardness; Minnesota DNR for basins (Watershed Suite), lakes of 500+ acres (DNR Hydrography) and major rivers; Natural Earth for Lake Superior; AWS Terrain Tiles (USGS and other sources) for relief. Map built with MapLibre.
   Built with DuckDB SQL and Python/Plotly. Code and method:
   <a href="https://github.com/louiserosenbaum/US-water-access">github.com/louiserosenbaum/US-water-access</a>.
-  &middot; Louise Rosenbaum
+  &middot; <a href="us/">National map (draft)</a> &middot; Louise Rosenbaum
 </footer>
 </main>
 </body>
