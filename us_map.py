@@ -157,7 +157,7 @@ html = f"""<!DOCTYPE html>
 <body>
 {site_nav.bar('us', '../')}
 <main>
-  <div class="kicker">Draft &middot; national view</div>
+  <div class="kicker">National view &middot; EPA SDWIS data</div>
   <h1>Where America's tap water <em>comes from</em></h1>
   <p class="lede">Every county's community water systems, from EPA's drinking water records. Pick a layer, or find your county.
      About <b>{nat_wells:.0f}%</b> of people on community systems get groundwater from wells, and
