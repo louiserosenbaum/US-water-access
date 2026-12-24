@@ -148,16 +148,16 @@ for reg, (rname, rstates) in REGION_NAMES.items():
         if n >= 10:
             rr = r["ratio"]
             what = (f"<b>{rr:.2g}x higher</b> for tribal systems" if rr >= 1.1 else
-                    f"<b>Lower</b> for tribal systems ({rr:.2g}x)" if rr <= 0.9 else "<b>About the same</b>")
+                    f"<b>{1 / rr:.2g}x lower</b> for tribal systems" if rr <= 0.9 else "<b>About the same</b>")
             few = False
         else:
-            what, few = f"Only {n} small tribal system{'s' if n > 1 else ''}, too few to compare", True
+            what, few = "Too few to compare", True
     else:
         # no small tribal systems: still show the state rate for the region, from the state summary
         sts = [x.strip() for x in rstates.split(",")]
         sub = st[st["state"].isin(sts)]
         state = f"{100 * sub.small_with_violation.sum() / sub.small_systems.sum():.0f}%" if sub.small_systems.sum() else "&ndash;"
-        tribal, what, few = "None", "No small tribal systems in this region", True
+        tribal, what, few = "None", "Nothing to compare", True
     rows.append(f"<tr{' class=\"few\"' if few else ''}>{label}<td>{tribal}</td><td>{state}</td><td>{what}</td></tr>")
 t_hit, t_n = int(tr["tribal_with_violation"].sum()), int(tr["tribal_systems"].sum())
 s_hit, s_n = int(tr["state_with_violation"].sum()), int(tr["state_systems"].sum())
@@ -321,7 +321,7 @@ html = f"""<!DOCTYPE html>
     <tr><th>EPA region</th><th>Small tribal systems with a violation</th><th>Small state systems with a violation</th><th>Tribal vs. state</th></tr>
     {''.join(rows)}
   </table></div>
-  <p class="note">Small systems (under 500 people), health-based violations in the last five years. Navajo Nation runs its own program and is not included.
+  <p class="note">Small systems (under 500 people), health-based violations in the last five years. Regions with fewer than 10 small tribal systems aren't compared. Navajo Nation runs its own program and is not included.
      Recorded violations reflect testing and reporting, not water quality directly.</p>
   <footer style="border-top:1px solid #e6e3dc;margin-top:56px;padding-top:20px;font-size:14px;color:var(--muted)">
     <p><b>Informational only.</b> This site summarizes public records. It is not a health or legal authority and does not tell you whether your water is safe.
