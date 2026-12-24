@@ -411,7 +411,7 @@ const side = document.getElementById('side');
 const ABOUT = {{
   wells:   ['Public water from wells', 'Share of people on public water whose system pumps groundwater from wells, rather than using rivers or lakes.', NATW],
   private: ['Private wells', 'Share of people who supply their own water, almost always a private well. Federal drinking water rules don’t cover these.', NATP],
-  viol:    ['Small-system violations', 'Share of small public systems (under 500 people) with a health-based violation in the last five years. Blank counties have fewer than 5 small systems.', NAT],
+  viol:    ['Small-system violations', 'Share of small public systems (under 500 people) with a health-based violation in the last five years. Blank counties have fewer than 5 small systems. The Minnesota map counts systems of every size, so its numbers are different.', NAT],
   systems: ['Number of public systems', 'How many public water systems are based in each county. Many small systems usually means many small towns, parks and subdivisions.', null],
 }};
 function bar(label, val, valText, stateVal, stateCode, usVal, max) {{

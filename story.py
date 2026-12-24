@@ -291,14 +291,15 @@ for name in names_sorted:
         r = by_name.loc[name]
         v[name] = 100 * r["with_violation"] / r["systems"]
         t[name] = (f"<b>{name} County</b><br>{int(r['with_violation'])} of {int(r['systems'])} community systems "
-                   f"had a health-based violation (5 yrs)")
+                   f"(all sizes) had a health-based violation (5 yrs)")
 worst = [(n, x) for n, x in v.items() if by_name.loc[n, "systems"] >= 5]
 layers.append(build_layer(
-    "quality", "Water quality", ORANGE_RAMP, v, t, 0, 40, "0% of systems", "40%+ with a violation",
+    "quality", "Violations (all systems)", ORANGE_RAMP, v, t, 0, 40, "0% of systems", "40%+ with a violation",
     "Health-based violations",
     f"Share of each county's community systems with at least one health-based violation in the last five years. "
     f"Statewide it's {100 * sys_df['has_violation'].mean():.0f}%. Small systems have more violations, and small tribal systems "
-    f"the most ({ratio:.1f}x similar state systems).",
+    f"the most ({ratio:.1f}x similar state systems). "
+    f"This counts systems of every size. The national map counts only small systems (under 500 people), so its Minnesota numbers are different.",
     "Highest share (counties with 5+ systems):<ul>" + top3(worst, lambda x: f"{x:.0f}%") + "</ul>",
     "Counts systems, not people, so one big utility doesn't swamp a county. Tribal systems have no county and aren't shown here."))
 
