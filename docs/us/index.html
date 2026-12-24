@@ -35,6 +35,11 @@
   .met .fill { position:absolute; left:0; top:0; bottom:0; background:#1f4e79; border-radius:6px; }
   .met .mark { position:absolute; top:-3px; width:2px; height:15px; background:#d2691e; }
   .met .cap { font-size:12px; color:var(--muted); }
+  .stand { margin:10px 0 16px; padding:12px 14px 6px; background:#f4f1e8; border-radius:12px; }
+  .stand .big { font-size:38px; font-weight:800; color:#1f4e79; line-height:1.05; }
+  .stand .line { margin:2px 0 6px; }
+  .stand .rank { font-size:13px; color:var(--muted); margin:0 0 4px; }
+  .stand svg { width:100%; height:auto; display:block; }
   .sys { border-top:1px solid var(--line); padding:7px 0; }
   .sys b { display:block; font-weight:600; }
   .sys span { color:var(--muted); font-size:13px; }
@@ -219,6 +224,7 @@ document.querySelectorAll('.chip').forEach(b => b.onclick = () => {
   document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b));
   cur = b.dataset.k;
   if (!selState) { Plotly.react('map', [trace(cur), Object.assign({}, hl), spikes(), { type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip' }, borders()], document.getElementById('map').layout); summary(); }
+  else draw();
   legend();
 });
 document.getElementById('spk').onchange = () => Plotly.restyle('map', { visible: document.getElementById('spk').checked }, [2]);
@@ -267,10 +273,50 @@ async function systems(code) {
   try { SYS[code] = await (await fetch('systems/' + code + '.json')).json(); } catch (e) { SYS[code] = {}; }
   return SYS[code];
 }
+
+const STAND = {
+  viol:    { arr: D.viol, big: i => D.small_hit[i] + ' of ' + D.small[i], line: 'small water systems here had a health-based violation in the last five years', val: v => Math.round(v) + '%', what: 'highest violation rate' },
+  wells:   { arr: D.wells, big: i => pct(D.wells[i]), line: 'of public water here is pumped from wells', val: v => Math.round(v) + '%', what: 'most well water' },
+  private: { arr: D.private, big: i => pct(D.private[i]), line: 'of people here are on a private well', val: v => Math.round(v) + '%', what: 'most private wells' },
+  systems: { arr: D.systems, big: i => fmt(D.systems[i]), line: 'public water systems are based here', val: v => fmt(v), what: 'most systems' },
+};
+function standing(i) {
+  const S = STAND[cur], v = S.arr[i];
+  if (v === null || v === undefined)
+    return '<div class="stand"><p class="line">Only ' + D.small[i] + ' small system' + (D.small[i] === 1 ? '' : 's') + ' here, too few to rate fairly. Switch layers to see how this county compares.</p></div>';
+  const vals = [];
+  S.arr.forEach((x, j) => { if (x !== null && x !== undefined) vals.push([x, j]); });
+  vals.sort((a, b) => b[0] - a[0]);
+  const n = vals.length, above = vals.filter(x => x[0] > v).length, tied = vals.filter(x => x[0] === v).length;
+  const rank = above + 1, max = vals[0][0] || 1;
+  const W = 300, H = 132, x0 = 6, x1 = 294, yT = 46, yB = 110;
+  const sc = cur === 'systems' ? (u => Math.sqrt(u / max)) : (u => u / max);
+  const X = k => x0 + (x1 - x0) * k / Math.max(1, n - 1), Y = u => yB - (yB - yT) * sc(u);
+  const step = Math.max(1, Math.floor(n / 160));
+  let d = 'M' + X(0) + ',' + yB;
+  for (let k = 0; k < n; k += step) d += ' L' + X(k).toFixed(1) + ',' + Y(vals[k][0]).toFixed(1);
+  d += ' L' + X(n - 1) + ',' + Y(vals[n - 1][0]).toFixed(1) + ' L' + X(n - 1) + ',' + yB + ' Z';
+  const mx = X(above + (tied - 1) / 2), my = Y(v);
+  const anchor = mx < 70 ? 'start' : mx > 230 ? 'end' : 'middle';
+  const top = vals[0][1], ntop = vals.filter(x => x[0] === vals[0][0]).length;
+  const topText = ntop > 1 ? fmt(ntop) + ' counties at ' + S.val(vals[0][0]) : 'Highest: ' + D.label[top] + ', ' + S.val(vals[0][0]);
+  const svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="All counties ranked">' +
+    '<path d="' + d + '" fill="#cdd9e6" stroke="#1f4e79" stroke-width="1.5"/>' +
+    '<line x1="' + x0 + '" y1="' + yB + '" x2="' + x1 + '" y2="' + yB + '" stroke="#9aa3ad" stroke-width="1"/>' +
+    '<text x="' + x0 + '" y="12" font-size="10" fill="#5b6570">' + topText + '</text>' +
+    '<polygon points="' + (mx - 6) + ',' + (my - 13) + ' ' + (mx + 6) + ',' + (my - 13) + ' ' + mx + ',' + (my - 3) + '" fill="#d2691e"/>' +
+    '<text x="' + mx + '" y="' + (my - 17) + '" font-size="11" font-weight="700" fill="#b4531a" text-anchor="' + anchor + '">This county</text>' +
+    '<text x="' + x0 + '" y="' + (yB + 14) + '" font-size="10" fill="#5b6570">' + S.what + '</text>' +
+    '<text x="' + x1 + '" y="' + (yB + 14) + '" font-size="10" fill="#5b6570" text-anchor="end">least</text></svg>';
+  const others = fmt(tied - 1) + ' other' + (tied === 2 ? '' : 's');
+  const tie = tied < 2 ? '' : rank === 1 ? ', along with ' + others : ' (tied with ' + others + ')';
+  return '<div class="stand"><div class="big">' + S.big(i) + '</div><p class="line">' + S.line + '</p>' +
+    '<p class="rank">' + (tied > 1 && rank === 1 ? 'Tied for #1' : '#' + fmt(rank)) + ' of ' + fmt(n) + ' counties for ' + S.what + tie + '</p>' + svg + '</div>';
+}
 async function countyView(i) {
   const S = STATE[D.state[i]] || {}, st = D.state[i];
   side.innerHTML = '<button class="back" id="back">&larr; ' + (S.name || 'All states') + '</button><h3>' + D.label[i] + '</h3>' +
-    '<p class="sub">' + (D.pop[i] ? fmt(D.pop[i]) + ' people (2025)' : '') + '</p>' +
+    '<p class="sub">' + (D.pop[i] ? fmt(D.pop[i]) + ' people (2025)' : '') + '</p>' + standing(i) +
     bar('On private wells', D.private[i], pct(D.private[i]), S.private, st, NATP) +
     bar('Public water from wells', D.wells[i], pct(D.wells[i]), S.wells, st, NATW) +
     bar('Small systems with a violation', D.viol[i], D.viol[i] === null ? 'too few to rate (' + D.small[i] + ')' : D.small_hit[i] + ' of ' + D.small[i] + ' (' + pct(D.viol[i]) + ')', S.viol, st, NAT) +
