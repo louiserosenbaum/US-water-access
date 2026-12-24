@@ -33,7 +33,9 @@
   #side { font-size:14px; line-height:1.5; max-height:620px; overflow:auto; padding-right:4px; }
   #side h3 { margin:2px 0 2px; font-size:20px; }
   #side .sub { color:var(--muted); margin:0 0 12px; }
-  #side .back { background:none; border:0; padding:0; font:inherit; color:#1f4e79; text-decoration:underline; cursor:pointer; margin-bottom:8px; }
+  #side .back { background:var(--paper, #faf9f5); border:0; padding:6px 0; font:inherit; color:#1f4e79; text-decoration:underline; cursor:pointer; margin-bottom:4px; position:sticky; top:0; z-index:2; width:100%; text-align:left; }
+  .reset { font:inherit; font-size:14px; border:1px solid #1f4e79; color:#1f4e79; background:#fff; border-radius:999px; padding:6px 14px; cursor:pointer; margin-left:8px; }
+  .reset:hover { background:#1f4e79; color:#fff; }
   .met { margin:12px 0; }
   .met .top { display:flex; justify-content:space-between; gap:8px; }
   .met .top b { white-space:nowrap; }
@@ -119,7 +121,7 @@
         <button class="chip" data-k="systems">Number of public systems</button>
         <label class="toggle"><input type="checkbox" id="spk" checked> Spikes: people on public water (counties over 150k)</label>
       </div>
-      <input id="find" list="counties" placeholder="Find your county">
+      <input id="find" list="counties" placeholder="Find your county"> <button id="reset" class="reset" hidden>&#x2715; Show all states</button>
       <datalist id="counties"></datalist>
     </div>
     <div class="split">
@@ -375,14 +377,18 @@ function select(state, county) {
   document.getElementById('find').value = county !== null ? D.label[county] : '';
   const h = county !== null ? '#' + D.fips[county] : state ? '#' + state : '';
   try { history.replaceState(null, '', location.pathname + location.search + h); } catch (e) {}
+  document.getElementById('reset').hidden = !state;
   draw();
 }
+document.getElementById('reset').onclick = () => select(null, null);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && selState) select(selCounty !== null ? selState : null, null); });
 const onCounty = e => { const p = e.points[0]; return p && p.curveNumber === 0 ? p.pointIndex : null; };
-document.getElementById('map').on('plotly_click', e => { const i = onCounty(e); if (i !== null) select(D.state[i], i); });
+document.getElementById('map').on('plotly_click', e => { const i = onCounty(e); if (i === null) return; if (i === selCounty) select(selState, null); else select(D.state[i], i); });
 summary();
 
 const dl = document.getElementById('counties');
 dl.innerHTML = D.label.map(l => '<option value="' + l + '">').join('');
+document.getElementById('find').addEventListener('input', ev => { if (!ev.target.value && selState) select(null, null); });
 document.getElementById('find').addEventListener('change', ev => {
   const i = D.label.indexOf(ev.target.value);
   if (i >= 0) select(D.state[i], i);
