@@ -36,7 +36,15 @@ Who drinks from wells, who is responsible for their water, and where are people 
 - **Controlling for size:** small systems have more violations regardless of who regulates them (11% of systems under 500 people vs. 4% of systems serving 10,000+), and most tribal systems are small. So the tribal comparison only uses systems under 500 people. Other size groups have too few tribal systems (1 to 4) to compare.
 - **Private wells estimate:** Census 2025 county population minus people served by community systems. Some of these people are on small non-community systems, not private wells. Each system counts in one home county, so in four counties where systems serve across county lines (Cottonwood, Kittson, Lincoln, Ramsey) the estimate is set to 0. The Census file is Latin-1, not UTF-8, so DuckDB reads it with `encoding = 'latin-1'`.
 - **Hardness:** few labs report hardness directly, but most report calcium and magnesium, so hardness = 2.497 x calcium + 4.118 x magnesium (mg/L as CaCO3). I keep detected, dissolved results in mg/L, pair calcium and magnesium from the same sample, take each well's median, then each county's median across wells. Counties with fewer than 5 wells aren't colored. These are mostly state groundwater monitoring wells, so it's raw groundwater, not what comes out of a softened city tap.
-- **Limits:** 21 systems is a small group, and the EPA and the state may monitor and record violations differently. This shows where to look, not a cause.
+
+## Limitations
+
+- **Records, not water quality.** Violations show what was tested, reported and recorded. A system with no violations may simply test less, and the EPA and states may record violations differently.
+- **Snapshot.** EPA data is as of the November 2026 download; violation counts cover the five years before that.
+- **One home county per system.** Systems that serve several counties are counted in one, which can skew small counties.
+- **Private wells are estimates.** The national map uses USGS 2015 county estimates of people who supply their own water. Minnesota uses Census population minus people served, which also counts small non-community systems.
+- **Small groups.** Minnesota's tribal comparison rests on 21 systems, and some EPA regions have only a few tribal systems. These numbers show where to look, not a cause.
+- **Not advice.** This is a portfolio project built on public data, not a health or legal authority.
 
 ## How it's built
 

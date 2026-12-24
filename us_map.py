@@ -8,6 +8,9 @@ import os
 from pathlib import Path
 
 import pandas as pd
+import os as _os
+_raw = 'data/raw/SDWA_PUB_WATER_SYSTEMS_national.csv'
+EPA_DATE = pd.Timestamp(_os.path.getmtime(_raw), unit='s').strftime('%B %Y') if _os.path.exists(_raw) else 'November 2026'
 from plotly.offline import get_plotlyjs_version
 from shapely.geometry import shape
 
@@ -189,7 +192,13 @@ html = f"""<!DOCTYPE html>
 <title>U.S. drinking water by county</title>
 <meta name="description" content="Every U.S. county's community water systems: who is on wells, and how often small systems had health-based violations.">
 <meta property="og:title" content="U.S. drinking water by county">
-<meta property="og:image" content="https://louiserosenbaum.github.io/US-water-access/preview.png">
+<meta property="og:image" content="https://louiserosenbaum.github.io/US-water-access/us/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://louiserosenbaum.github.io/US-water-access/us/">
+<meta property="og:description" content="Public water, private wells and violations in every U.S. county. Click any county to see where it ranks.">
+<meta name="description" content="Public water, private wells and violations in every U.S. county. Click any county to see where it ranks.">
 <script src="{PLOTLY_JS}"></script>
 <style>
   :root {{ --ink:#1f2933; --muted:#5f6b76; --paper:#f4f1e6; --card:#fbfaf4; --line:#e3dfcf; }}
@@ -288,7 +297,7 @@ html = f"""<!DOCTYPE html>
       <aside id="side"></aside>
     </div>
   </div>
-  <p class="note">Public (community) water systems only, as of EPA's {pd.Timestamp.today():%B %Y} download.
+  <p class="note">Public (community) water systems only, as of EPA's {EPA_DATE} download.
      Each system is counted in one home county. Private wells: {'USGS 2020 modeled estimates of households that supply their own water, lower 48 states (Alaska and Hawaii not covered)' if P2020 else 'USGS 2015 county estimates of people who supply their own water'}. Violation rates need at least {MIN_SMALL} small systems in a county ({counties_rated:,} counties qualify); the rest are left blank.
      Tribal systems are tied to tribal lands rather than counties, so they are compared by region below.</p>
 
@@ -314,7 +323,12 @@ html = f"""<!DOCTYPE html>
   </table></div>
   <p class="note">Small systems (under 500 people), health-based violations in the last five years. Navajo Nation runs its own program and is not included.
      Recorded violations reflect testing and reporting, not water quality directly.</p>
-  
+  <footer style="border-top:1px solid #e6e3dc;margin-top:56px;padding-top:20px;font-size:14px;color:var(--muted)">
+    <p><b>Informational only.</b> This site summarizes public records. It is not a health or legal authority and does not tell you whether your water is safe.
+       For your own water, read your utility's annual water quality report, or test your well.</p>
+    <p>Data: EPA SDWIS via ECHO (public water systems, geographic areas, violations), U.S. Census Bureau 2025 county population estimates, USGS county water use estimates.
+       Built with DuckDB SQL and Python/Plotly. Code and method: <a href="https://github.com/louiserosenbaum/US-water-access">github.com/louiserosenbaum/US-water-access</a> &middot; <a href="../">Minnesota map</a> &middot; Louise Rosenbaum</p>
+  </footer>
 </main>
 <script>
 const GEO = {geo_js};
@@ -388,7 +402,6 @@ document.querySelectorAll('.chip').forEach(b => b.onclick = () => {{
   document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b));
   cur = b.dataset.k;
   if (!selState) {{ Plotly.react('map', [trace(cur), Object.assign({{}}, hl), spikes(), {{ type: 'choropleth', geojson: GEO, locations: [], z: [], showscale: false, hoverinfo: 'skip' }}, borders()], document.getElementById('map').layout); summary(); }}
-  else draw();
   legend();
 }});
 document.getElementById('spk').onchange = () => Plotly.restyle('map', {{ visible: document.getElementById('spk').checked }}, [2]);
